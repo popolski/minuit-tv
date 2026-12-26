@@ -16,6 +16,7 @@ final class ProgrammeCell: UICollectionViewCell {
     }
 
     private var model: Model?
+    private var hostedView: (UIView & UIContentView)?
     /// Partie de la case passée sous la colonne des chaînes : le texte commence après.
     private var hiddenWidth: CGFloat = 0
 
@@ -41,12 +42,23 @@ final class ProgrammeCell: UICollectionViewCell {
 
     private func render(focused: Bool) {
         guard let model else { return }
-        contentConfiguration = UIHostingConfiguration {
+        let configuration = UIHostingConfiguration {
             // Près des bords de l'écran, la zone sûre de tvOS décalerait le contenu dans la case.
             ProgrammeCellContent(model: model, focused: focused, hiddenWidth: hiddenWidth)
                 .ignoresSafeArea()
         }
         .margins(.all, 0)
+        // Vue posée à la taille exacte de la case, comme les en-têtes : avec `contentConfiguration`,
+        // la cellule calcule sa propre hauteur (zone sûre comprise) et déborde en bas d'écran.
+        if let hostedView {
+            hostedView.configuration = configuration
+        } else {
+            let view = configuration.makeContentView()
+            view.frame = contentView.bounds
+            view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            contentView.addSubview(view)
+            hostedView = view
+        }
     }
 }
 
