@@ -44,14 +44,16 @@ Le compte GitHub étant bloqué pour un problème de facturation, les builds pas
 **Codemagic** (`codemagic.yaml`), comme pour Aurora : Mac mini M2, Xcode 27.1, offre
 gratuite de 500 minutes macOS par mois. Chaque push sur `main` lance tests du cœur,
 vérifications statiques, IPA vérifiée et Release GitHub `build-NNN` (numéro Codemagic + 100).
-Les tests d'interface sur simulateur ne sont pas lancés (minutes comptées).
+Les tests d'interface sur simulateur ne sont pas lancés à chaque version (minutes comptées) :
+pousser sur la branche `captures` les lance et publie les captures sur `ci-screenshots`.
 
 Mise en place, une fois :
 1. Dans Codemagic, ajouter l'application `popolski/minuit-tv` (même compte qu'Aurora).
 2. Dans ses variables d'environnement, créer le groupe `github` avec `GITHUB_TOKEN`
    (secret) : jeton GitHub à grain fin donnant accès à `popolski/minuit-tv`,
    permission « Contents : Read and write ». Le jeton d'Aurora peut être modifié pour
-   inclure aussi ce dépôt.
+   inclure aussi ce dépôt. Un jeton expiré arrête le build dès la première étape
+   (`scripts/check-github-token.sh`) : en créer un nouveau et remplacer la valeur.
 3. Activer le déclenchement par webhook sur `main`.
 
 ## Lancer les tests localement

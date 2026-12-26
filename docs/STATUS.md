@@ -30,6 +30,8 @@ Légende : ✅ fait · ⏳ à faire · — sans objet
 | Direct comme le lecteur web : agent VLC par défaut, redirection réparée dès le premier chargement, 0,5 s entre deux flux | ✅ | ✅ (build 106) | ✅ (réglage par défaut) | ⏳ |
 | Relais local des flux (127.0.0.1) : direct, replay, films ; redirections réparées à chaque saut, HLS réécrit, séance précédente coupée + 0,5 s ; réglage pour le désactiver | ✅ | ✅ (build 107) | ✅ (routes, réécriture HLS, en-têtes) | ❌ même échec (build 107) |
 | Relais en TCP brut (framework Network), sans URLSession : `.dad` est dans la liste HSTS préchargée, CFNetwork forçait HTTPS sur `….dad:8080` ; 407/456/458 réessayé après 4 s | ✅ | ✅ (build 108) | ✅ (requête, en-tête, chunked) | ⏳ |
+| Interface v3 « Affiche » : image du titre focalisé en plein écran (accueil, films, séries), chaînes sans cadre, menu à icônes, guide, fiches et lecteur accordés | ✅ | ✅ simulateur | ✅ simulateur (navigation, 11 tests ; captures relues) | ⏳ |
+| Guide : image d'un programme conservée quand le guide détaillé complète le XMLTV | ✅ | ✅ | ✅ | ⏳ |
 | Replay comme le lecteur web : sans sondage, URL `/timeshift/…/<id>.ts` lue directement par le relais, fuseau mesuré sur l'horloge du serveur, `has_archive` ignoré, « reprendre au début » jusqu'à maintenant puis retour au direct | ✅ | ✅ (build 109) | ✅ (fuseau, disponibilité) | ⏳ |
 | Keychain, reconnexion automatique, mode dégradé | ✅ | ✅ | ⏳ | ⏳ |
 | Moteur AVPlayer (HLS) | ✅ | ✅ | ⏳ | ⏳ |
@@ -62,10 +64,11 @@ Légende : ✅ fait · ⏳ à faire · — sans objet
 | Lecteur VOD : AetherEngine puis AVPlayer, ±10 s, avance rapide, pistes, épisode suivant | ✅ | ✅ | ✅ simulateur (ouverture, pistes, Retour) | ⏳ |
 
 État au 2 novembre 2026 :
-- **118 tests réussis** (cœur) ; vérifications statiques OK.
+- **130 tests réussis** (cœur, 26 décembre 2026) ; vérifications statiques OK.
 - **Depuis le 14 novembre 2026, CI sur Codemagic** (compte GitHub bloqué pour facturation) :
   Mac mini M2, Xcode 27.1, Release `build-1NN` (build 101 : correctif du replay). Les tests
-  d'interface sur simulateur ne sont plus lancés.
+  d'interface ne sont pas lancés à chaque version : un push sur la branche `captures` les lance
+  sur simulateur et publie les captures (workflow `captures`, aucune Release).
 - **Application tvOS compilée** par la CI (image `xcode-27`, Xcode 27.1), sans avertissement
   dans le code de Minuit ; IPA vérifiée (arm64, tvOS, frameworks FFmpeg) — Release `build-3`.
 - **Apple TV (retour utilisateur)** : installation via atvloadly OK, connexion à un serveur
@@ -77,10 +80,16 @@ Légende : ✅ fait · ⏳ à faire · — sans objet
 Lancement sur le menu (position réelle à l'écran vérifiée), ouverture d'une chaîne,
 commandes du lecteur, zapping, Retour (liste → catégories → menu), liste défilée.
 Les captures sont publiées sur la branche `ci-screenshots`. Le simulateur lit une vidéo
-locale : il ne prouve rien sur les flux réels du fournisseur.
+locale : il ne prouve rien sur les flux réels du fournisseur. Cette vidéo est muette : sur les
+Mac de Codemagic, le rendu audio du système ne répond pas et bloquait le fil principal
+(`AudioOutput.diagRendererState`, chemin logiciel d'AetherEngine) ; le son n'est donc pas
+couvert par ces tests.
 
 ### Retours Apple TV (tvOS 27.2)
 
+- Replay (build 110) : ne fonctionne toujours pas ; abandonné à la demande de l'utilisateur
+  (« tant pis »). Les étiquettes « Replay » sont retirées des listes ; les boutons restent dans
+  la fiche d'un programme et le panneau du lecteur.
 - Lecture HD / Full HD OK ; 4K non (probablement côté fournisseur, à confirmer).
 - Zapping fluide ; panneaux ◀ ▶ OK ; guide OK ; veille, réseau : OK.
 - Replay (build 33) : toutes les archives « réponse vide ». Cause probable : sondage fait
