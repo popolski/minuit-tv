@@ -193,6 +193,7 @@ private struct ChannelHero: View {
     }
 
     private func updateGlow() async {
+        router.ambientImage = nil
         guard let url = channel.logoURL else { router.ambient = Theme.Palette.moon; return }
         let logo = await LogoCache.shared.logo(for: url)
         guard !Task.isCancelled else { return }

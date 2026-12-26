@@ -1,5 +1,39 @@
 # Direction artistique « Minuit »
 
+> **Version 3 (« Affiche »)**, choisie sur maquettes en décembre 2026 : l'image du programme
+> ou du film focalisé devient le décor de l'écran. Elle remplace la version « verre »
+> (cadres gris translucides), jugée trop uniforme. Les versions précédentes sont résumées
+> ensuite ; les principes et la palette restent valables.
+
+## Version 3 « Affiche »
+
+Cotes sur un écran de 1920 × 1080 points ; l'application occupe tout l'écran et chaque écran
+pose ses marges.
+
+- **Barre du haut** : emblème, navigation centrée sans capsule, heure. Le compte et le numéro
+  de version sont dans Réglages ; seule une expiration à moins de 15 jours s'affiche ici.
+- **Menu de gauche** (`RailMenu`) : icônes rondes de 64 pt, noms dépliés par-dessus le contenu
+  quand il a le focus. Le contenu commence à 168 pt et ne bouge jamais.
+- **Affiche** (`HeroStage`, `HeroArtworkView`) : image calée en haut à droite à la racine de
+  l'application, fondue dans la nuit à gauche (titre) et en bas (rangées). Image large de
+  préférence, sinon affiche verticale à droite, sinon logo de la chaîne sur sa couleur.
+  Chargée seulement quand le focus s'arrête.
+- **Accueil, Films, Séries** : titre de 92 pt sur deux lignes au plus, horaires ou année et
+  durée, résumé de deux lignes, puis des rangées d'images. Films et séries : une rangée par
+  catégorie ; la catégorie choisie dans le menu s'ouvre en grille.
+- **Chaînes** : le programme d'abord (serif), « Chaîne · FHD » dessous, avancement à droite,
+  aucun cadre au repos ; grand aperçu 16:9 et titre de 62 pt à droite.
+- **Focus** : une image grandit (× 1,07), cerclée de clair, avec un halo à la couleur de la
+  chaîne, et son texte reste clair (`ArtworkButtonStyle`, `artworkFocus`) ; une ligne ou un
+  bouton s'inverse en pastille claire (`PlainRowButtonStyle`, `GlassRowButtonStyle`).
+- **Titre sur une affiche de film** : seulement si l'image manque (les vraies affiches portent
+  déjà leur titre).
+- **Retiré des listes** : étiquettes « Replay », pastilles HD répétées, aides permanentes.
+
+Les images viennent du fournisseur : guide XMLTV pour les programmes, fiches pour les films.
+
+## Versions précédentes
+
 > **Version 2 (verre)** — inspirée de l'esprit de Chillio (retour utilisateur), sans en copier
 > l'identité : fond bleu nuit à halo coloré qui suit la chaîne focalisée, surfaces de verre
 > translucides, **focus inversé** (pastille claire, texte nuit), capsule de navigation flottante
