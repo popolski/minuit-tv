@@ -90,6 +90,8 @@ schemes:
         MinuitUITests: [test]
     test:
       config: Debug
+      # Pas de vidéo des tests ratés : trop lourdes à publier, les captures suffisent.
+      preferredScreenCaptureFormat: screenshots
       targets:
         - MinuitUITests
     run:
