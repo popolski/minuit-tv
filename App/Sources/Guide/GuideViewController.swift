@@ -43,6 +43,8 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         collectionView = UICollectionView(frame: view.bounds, collectionViewLayout: layout)
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         collectionView.backgroundColor = .clear
+        // Les marges sont posées par l'écran SwiftUI, pas par la zone sûre du système.
+        collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.dataSource = self
         collectionView.delegate = self
         collectionView.remembersLastFocusedIndexPath = true
@@ -182,19 +184,16 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         let rowSlots = slots(indexPath.section)
         guard rowSlots.indices.contains(indexPath.item) else { return cell }
         let now = Date()
-        let channel = channels[indexPath.section]
         switch rowSlots[indexPath.item] {
         case .programme(let programme):
-            let availability = CatchupEvaluator.evaluate(programme: programme, channel: channel, now: now, settings: app.settings.catchup)
             cell.configure(.init(title: programme.title,
                                  timeText: "\(programme.start.clockText) – \(programme.end.clockText)",
                                  isNow: programme.isAiring(at: now), isPast: programme.hasEnded(at: now),
-                                 hasReplay: availability.window != nil && !programme.isAiring(at: now),
                                  isGap: false, progress: programme.progress(at: now)))
         case .gap(let interval):
             cell.configure(.init(title: "Non communiqué", timeText: interval.start.clockText,
                                  isNow: interval.contains(now), isPast: interval.end <= now,
-                                 hasReplay: false, isGap: true, progress: 0))
+                                 isGap: true, progress: 0))
         }
         return cell
     }
@@ -337,10 +336,11 @@ struct GuideScreen: View {
                     selected = (programme, channel)
                     showDetail = true
                 }
+                .padding(.leading, 62)
                 .focusSection()
             }
         }
-        .padding(.top, 10)
+        .padding(.top, 24)
         .onExitCommand { backToTopBar() }
         // Aperçu : démarre quand le focus reste une seconde sur une chaîne du guide.
         .task(id: focus?.channel.id) {
@@ -370,7 +370,7 @@ private func guideButton(_ title: String, _ symbol: String, action: @escaping ()
     Button(action: action) {
         Label(title, systemImage: symbol).font(Theme.Typeface.label(22)).primaryText()
     }
-    .buttonStyle(GlassRowButtonStyle(cornerRadius: 30, horizontalPadding: 22, verticalPadding: 10))
+    .buttonStyle(PlainRowButtonStyle(cornerRadius: 30, horizontalPadding: 22, verticalPadding: 11))
     .fixedSize()
 }
 
@@ -387,7 +387,7 @@ private struct GuideFocusHeader: View {
                 if app.settings.guidePreview {
                     // Aperçu muet de la chaîne (même lecteur que l'écran Direct : un clic sur le
                     // programme en cours passe en plein écran sans recharger).
-                    PreviewBox(channel: channel, programme: programme, size: CGSize(width: 302, height: 170), showsHint: false)
+                    PreviewBox(channel: channel, programme: programme, size: CGSize(width: 302, height: 170), cornerRadius: 20)
                 } else {
                     ChannelLogoView(channel: channel, size: CGSize(width: 220, height: 124))
                 }
@@ -395,18 +395,11 @@ private struct GuideFocusHeader: View {
                     if let programme {
                         let now = Date()
                         HStack(spacing: 14) {
-                            if programme.isAiring(at: now) {
-                                StatusBadge(kind: .live)
-                            } else if programme.hasEnded(at: now) {
-                                let availability = CatchupEvaluator.evaluate(programme: programme, channel: channel,
-                                                                             now: now.addingTimeInterval(app.session?.server.clockSkew ?? 0),
-                                                                             settings: app.settings.catchup)
-                                if availability.window != nil { StatusBadge(kind: .replay) }
-                            }
+                            if programme.isAiring(at: now) { LiveMark(size: 22) }
                             Text("\(app.displayName(channel)) · \(DayLabel.label(for: programme.start, relativeTo: now, timeZone: .current)) · \(programme.start.clockText) – \(programme.end.clockText)")
                                 .font(Theme.Typeface.time(22)).foregroundStyle(Theme.Palette.textSecondary)
                         }
-                        Text(programme.title).font(Theme.Typeface.programme(42)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
+                        Text(programme.title).font(Theme.Typeface.hero(52)).minimumScaleFactor(0.7).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
                         Text(programme.summary ?? " ").font(Theme.Typeface.body(22)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(2)
                     } else {
                         Text(app.displayName(channel)).font(Theme.Typeface.label(30)).foregroundStyle(Theme.Palette.textPrimary)
@@ -419,36 +412,15 @@ private struct GuideFocusHeader: View {
                     .font(Theme.Typeface.body(24)).foregroundStyle(Theme.Palette.textTertiary)
                 Spacer(minLength: 0)
             }
-            legend
         }
         .frame(height: 170, alignment: .top)
         .animation(Theme.Motion.standard, value: programme?.id)
     }
 
-    /// Ce que signifient les repères de la grille, et ce que fait OK.
-    private var legend: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Circle().fill(Theme.Palette.ember).frame(width: 10, height: 10)
-                Text("En cours · OK : regarder")
-            }
-            HStack(spacing: 10) {
-                Image(systemName: "clock.arrow.circlepath").foregroundStyle(Theme.Palette.archive)
-                Text("Replay · OK : fiche et lecture")
-            }
-            HStack(spacing: 10) {
-                Image(systemName: "line.3.horizontal").foregroundStyle(Theme.Palette.textSecondary)
-                Text("▲ en haut : groupes de chaînes")
-            }
-        }
-        .font(Theme.Typeface.caption(19))
-        .foregroundStyle(Theme.Palette.textSecondary)
-        .fixedSize()
-    }
 }
 
 /// Groupes de chaînes du guide : Favoris, Toutes, Récentes, puis les catégories visibles.
-/// Un clic change le groupe ; le groupe choisi est entouré.
+/// Un clic change le groupe ; le groupe choisi garde un fond clair.
 private struct GuideGroupBar: View {
     let app: AppModel
     let selected: ChannelListContext
@@ -466,8 +438,7 @@ private struct GuideGroupBar: View {
                             }
                             .primaryText()
                         }
-                        .buttonStyle(GlassRowButtonStyle(cornerRadius: 26, horizontalPadding: 20, verticalPadding: 10))
-                        .overlay(Capsule().strokeBorder(Theme.Palette.moon.opacity(group.context == selected ? 0.9 : 0), lineWidth: 2))
+                        .buttonStyle(PlainRowButtonStyle(isSelected: group.context == selected, cornerRadius: 26, horizontalPadding: 22, verticalPadding: 11))
                         .fixedSize()
                         .id(group.context)
                     }

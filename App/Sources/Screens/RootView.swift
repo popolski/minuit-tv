@@ -17,6 +17,7 @@ struct RootView: View {
                 ProgressView().tint(Theme.Palette.moon)
             case .signedOut(let message):
                 LoginView(message: message)
+                    .padding(.horizontal, Theme.Metrics.safeHorizontal)
             case .loading(let step):
                 LoadingView(step: step)
             case .ready, .degraded:
@@ -29,13 +30,13 @@ struct RootView: View {
                         .padding(.horizontal, Theme.Metrics.safeHorizontal)
                     Group {
                         switch router.selectedTab {
-                        case .search: SearchScreen()
+                        case .search: SearchScreen().padding(.horizontal, Theme.Metrics.safeHorizontal)
                         case .live: LiveScreen()
                         case .guide: GuideScreen()
                         // Identités distinctes : la section choisie n'est pas partagée entre les deux onglets.
                         case .movies: VODScreen(kind: .movies).id(VODScreen.Kind.movies)
                         case .series: VODScreen(kind: .series).id(VODScreen.Kind.series)
-                        case .settings: SettingsView()
+                        case .settings: SettingsView().padding(.horizontal, Theme.Metrics.safeHorizontal)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -63,9 +64,11 @@ struct RootView: View {
         // Taille imposée : aucun contenu (texte long, liste) ne peut agrandir la racine.
         .frame(width: screen.size.width, height: screen.size.height)
         }
-        // Le fond est un arrière-plan : ses grands cercles flous ne doivent pas agrandir la
-        // mise en page (sinon l'interface dépasse l'écran et la barre du haut disparaît).
-        .background { AmbientBackdrop(color: router.ambient, image: router.ambientImage) }
+        // Écran entier (1920 × 1080) : les marges sont posées par chaque écran, l'image va au bord.
+        .ignoresSafeArea()
+        // Le fond est un arrière-plan : il ne doit jamais agrandir la mise en page (sinon
+        // l'interface dépasse l'écran et la barre du haut disparaît).
+        .background { BackdropLayer() }
         // Pas de couleur de texte globale : elle s'appliquerait aussi aux champs de saisie
         // focalisés (fond blanc système) et les rendrait illisibles. Le mode sombre suffit.
         .sheet(isPresented: $showCrashReport) {
@@ -78,7 +81,32 @@ struct RootView: View {
     }
 }
 
-/// Fond « verre de nuit » : dégradé bleu nuit et halo coloré flouté qui suit la chaîne focalisée.
+/// Fond de l'application : lumière d'ambiance, puis illustration plein écran s'il y en a une.
+/// Vue à part : un changement d'image ne redessine pas les écrans.
+private struct BackdropLayer: View {
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        let artwork = router.stage.artwork
+        Color.clear
+            .overlay { AmbientBackdrop(color: router.ambient, image: artwork == nil ? router.ambientImage : nil) }
+            .overlay(alignment: .topTrailing) {
+                ZStack(alignment: .topTrailing) {
+                    if let artwork {
+                        HeroArtworkView(artwork: artwork)
+                            .id(artwork.id)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(Theme.Motion.backdrop, value: artwork)
+            }
+            .clipped()
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+    }
+}
+
+/// Lumière d'ambiance : nuit profonde, et une lueur qui prend la couleur de la chaîne focalisée.
 struct AmbientBackdrop: View {
     var color: Color
     var image: UIImage? = nil
@@ -91,92 +119,63 @@ struct AmbientBackdrop: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 1400, height: 900)
-                    .blur(radius: 110)
-                    .opacity(0.5)
-                    .offset(x: 420, y: -120)
+                    .frame(width: 1300, height: 820)
+                    .blur(radius: 120)
+                    .opacity(0.42)
+                    .offset(x: 460, y: -160)
                     .transition(.opacity)
                     .id(ObjectIdentifier(image))
             }
-            Circle()
-                .fill(color)
-                .frame(width: 1300, height: 1300)
-                .blur(radius: 280)
-                .opacity(0.42)
-                .offset(x: 520, y: -260)
-            Circle()
-                .fill(Theme.Palette.moon)
-                .frame(width: 900, height: 900)
-                .blur(radius: 300)
-                .opacity(0.16)
-                .offset(x: -640, y: 420)
-            // Voile : garde le texte lisible quel que soit le halo.
-            Theme.Palette.night.opacity(0.35)
+            RadialGradient(colors: [color.opacity(0.34), color.opacity(0)],
+                           center: UnitPoint(x: 0.82, y: 0.14), startRadius: 0, endRadius: 980)
+            // La gauche et le bas restent dans la nuit : c'est là que se lit le texte.
+            LinearGradient(colors: [Theme.Palette.night.opacity(0.75), Theme.Palette.night.opacity(0)],
+                           startPoint: .bottomLeading, endPoint: UnitPoint(x: 0.7, y: 0.25))
         }
-        .ignoresSafeArea()
         .animation(Theme.Motion.backdrop, value: color)
         .animation(Theme.Motion.backdrop, value: image.map(ObjectIdentifier.init))
         .allowsHitTesting(false)
     }
 }
 
-/// Barre du haut : salutation, capsule de navigation, date et état du compte.
+/// Barre du haut : emblème, navigation, heure.
 private struct TopBar: View {
     @Environment(AppModel.self) private var app
-    @Environment(AppRouter.self) private var router
     var navFocus: FocusState<AppRouter.Tab?>.Binding
 
     var body: some View {
-        HStack(alignment: .center) {
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-                HStack(spacing: 18) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(LinearGradient(colors: [Theme.Palette.nightRaised, Theme.Palette.surfaceFocused],
-                                                 startPoint: .top, endPoint: .bottom))
-                        MinuitMark(size: 44)
-                    }
-                    .frame(width: 64, height: 64)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(Greeting.text(for: context.date)),")
-                            .font(Theme.Typeface.caption(22)).foregroundStyle(Theme.Palette.textSecondary)
-                        Text("Minuit").font(Theme.Typeface.label(28)).foregroundStyle(Theme.Palette.textPrimary)
+        ZStack {
+            HStack(alignment: .center) {
+                MinuitMark(size: 72)
+                Spacer()
+                TimelineView(.periodic(from: .now, by: 20)) { context in
+                    HStack(spacing: 24) {
+                        if let notice = expiryNotice {
+                            Text(notice).font(Theme.Typeface.caption(22)).foregroundStyle(Theme.Palette.ember)
+                        }
+                        Text(context.date.clockText)
+                            .font(.system(size: 34, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(Theme.Palette.textPrimary)
                     }
                 }
-                .frame(width: 460, alignment: .leading)
             }
-
-            Spacer()
-            NavCapsule(navFocus: navFocus)
-            Spacer()
-
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(context.date.formatted(.dateTime.weekday(.wide).day().month(.wide)).capitalized)
-                        .font(Theme.Typeface.label(24)).foregroundStyle(Theme.Palette.textPrimary)
-                    Text("\(accountLine) · \(buildLabel)").font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textSecondary)
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                }
-                .frame(width: 460, alignment: .trailing)
-            }
+            NavBar(navFocus: navFocus)
         }
-        .padding(.horizontal, Theme.Metrics.safeHorizontal)
-        .padding(.top, 34)
-        .padding(.bottom, 18)
+        .padding(.leading, 52)
+        .padding(.trailing, Theme.Metrics.safeHorizontal)
+        .padding(.top, 40)
+        .padding(.bottom, 12)
     }
 
-    private var accountLine: String {
-        guard let account = app.session?.account else { return "Compte non vérifié" }
-        if let expiry = account.expiresAt {
-            let days = Calendar.current.dateComponents([.day], from: Date(), to: expiry).day ?? 0
-            if days <= 14 { return "Expire dans \(max(0, days)) j" }
-        }
-        let connections = account.maxConnections.map { " · \($0) connexion\($0 > 1 ? "s" : "")" } ?? ""
-        return "Abonnement actif\(connections)"
+    /// Seule information de compte qui mérite l'écran principal ; le reste est dans Réglages › Compte.
+    private var expiryNotice: String? {
+        guard let expiry = app.session?.account.expiresAt else { return nil }
+        let days = Calendar.current.dateComponents([.day], from: Date(), to: expiry).day ?? 0
+        return days <= 14 ? "L’abonnement expire dans \(max(0, days)) j" : nil
     }
 }
 
-/// Numéro de build affiché discrètement (diagnostic : quelle version est installée).
+/// Numéro de build (rapport de plantage : quelle version est installée).
 let buildLabel: String = {
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
@@ -216,8 +215,8 @@ private struct CrashReportSheet: View {
     }
 }
 
-/// Capsule de navigation flottante : Recherche · Direct · Guide · Films · Séries · Réglages.
-private struct NavCapsule: View {
+/// Navigation : Recherche · Direct · Guide · Films · Séries · Réglages.
+private struct NavBar: View {
     @Environment(AppRouter.self) private var router
     var navFocus: FocusState<AppRouter.Tab?>.Binding
 
@@ -230,18 +229,16 @@ private struct NavCapsule: View {
             item(.series, title: "Séries")
             item(.settings, icon: "gearshape")
         }
-        .padding(6)
-        .background(Capsule(style: .continuous).fill(Color.black.opacity(0.35)))
-        .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
     }
 
     private func item(_ tab: AppRouter.Tab, title: String? = nil, icon: String? = nil) -> some View {
         Button { router.selectedTab = tab } label: {
             Group {
-                if let title { Text(title).font(Theme.Typeface.label(24)) }
-                if let icon { Image(systemName: icon).font(.system(size: 24, weight: .semibold)) }
+                if let title { Text(title).font(Theme.Typeface.label(27)) }
+                if let icon { Image(systemName: icon).font(.system(size: 26, weight: .semibold)) }
             }
-            .frame(minWidth: title == nil ? 44 : 96)
+            .frame(minWidth: 30)
+            .frame(height: 34)
         }
         .buttonStyle(NavSegmentStyle(isSelected: router.selectedTab == tab))
         .accessibilityIdentifier("nav-\(String(describing: tab))")
@@ -263,12 +260,12 @@ private struct NavSegmentStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .padding(.horizontal, 22)
-                .padding(.vertical, 10)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 12)
                 .foregroundStyle(isFocused ? Theme.Palette.onFocus : (isSelected ? Theme.Palette.textPrimary : Theme.Palette.textSecondary))
                 .background(
                     Capsule(style: .continuous)
-                        .fill(isFocused ? Theme.Palette.focusFill : (isSelected ? Color.white.opacity(0.2) : Color.clear))
+                        .fill(isFocused ? Theme.Palette.focusFill : (isSelected ? Color.white.opacity(0.16) : Color.clear))
                 )
                 .scaleEffect(isFocused ? 1.06 : 1)
                 .animation(Theme.Motion.quick, value: isFocused)

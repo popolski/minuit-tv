@@ -53,6 +53,8 @@ final class AppRouter {
     var ambient: Color = Theme.Palette.moon
     /// Image d'ambiance (logo ou image du programme focalisé), très floutée en fond.
     var ambientImage: UIImage?
+    /// Illustration plein écran (accueil, films, séries).
+    let stage = HeroStage()
     /// Section affichée dans l'écran Direct (mémorisée entre les onglets) ; nil : choix initial.
     var liveSection: LiveSection?
     /// Groupe de chaînes affiché dans le guide (mémorisé entre les onglets) ; nil : choix initial.

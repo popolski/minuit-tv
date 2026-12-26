@@ -20,11 +20,21 @@ enum DemoMode {
         Bundle.main.url(forResource: "demo-h264-aac", withExtension: "mp4")
             ?? Bundle.main.url(forResource: "demo-h264-aac", withExtension: "mp4", subdirectory: "TestMedia")
     }
+
+    /// Images de démonstration : dessinées pour les captures d'écran et embarquées ; leur
+    /// adresse (serveur fictif) est remplacée par le fichier local. Hors démonstration : inchangée.
+    static func assetURL(for url: URL) -> URL {
+        guard isEnabled, url.host == credentials.server.host else { return url }
+        let file = url.lastPathComponent
+        return Bundle.main.url(forResource: file, withExtension: nil)
+            ?? Bundle.main.url(forResource: file, withExtension: nil, subdirectory: "TestMedia") ?? url
+    }
 }
 
 final class DemoXtreamHTTPClient: HTTPClient {
     struct DemoChannel {
         let id: Int, name: String, category: String, archiveDays: Int
+        var logo: String? = nil
     }
 
     static let categories: [(id: String, name: String)] = [
@@ -33,19 +43,29 @@ final class DemoXtreamHTTPClient: HTTPClient {
 
     static let channels: [DemoChannel] = [
         .init(id: 101, name: "Aurore 1 HD", category: "1", archiveDays: 7),
-        .init(id: 102, name: "Horizon FHD", category: "1", archiveDays: 3),
-        .init(id: 103, name: "Canal Lune", category: "1", archiveDays: 0),
-        .init(id: 201, name: "Minuit Info HD", category: "2", archiveDays: 2),
+        .init(id: 102, name: "Horizon FHD", category: "1", archiveDays: 3, logo: "horizon"),
+        .init(id: 103, name: "Canal Lune", category: "1", archiveDays: 0, logo: "lune"),
+        .init(id: 201, name: "Minuit Info HD", category: "2", archiveDays: 2, logo: "info"),
         .init(id: 202, name: "Météo Nuit", category: "2", archiveDays: 0),
-        .init(id: 301, name: "Stade 4K", category: "3", archiveDays: 1),
-        .init(id: 302, name: "Arena Sport HD", category: "3", archiveDays: 0),
-        .init(id: 401, name: "Ciné Étoile FHD", category: "4", archiveDays: 7),
+        .init(id: 301, name: "Stade 4K", category: "3", archiveDays: 1, logo: "stade"),
+        .init(id: 302, name: "Arena Sport HD", category: "3", archiveDays: 0, logo: "arena"),
+        .init(id: 401, name: "Ciné Étoile FHD", category: "4", archiveDays: 7, logo: "etoile"),
         .init(id: 402, name: "Classiques", category: "4", archiveDays: 0),
         .init(id: 501, name: "Petit Phare", category: "5", archiveDays: 0),
     ]
 
     static let titles = ["Le Journal", "Grand Format", "La Nuit des Étoiles", "Magazine du Soir", "Match en direct",
                          "Documentaire : Les Marées", "Film : Le Phare", "Dessins animés", "Météo", "Débat"]
+
+    /// Images des programmes et des films ; les titres absents montrent les replis sans image.
+    static let artwork: [String: String] = [
+        "Le Journal": "info", "Grand Format": "mont", "La Nuit des Étoiles": "etoiles", "Match en direct": "stade",
+        "Documentaire : Les Marées": "foret", "Film : Le Phare": "phare",
+    ]
+
+    static func imageURL(_ name: String) -> String { "http://demo.minuit.invalid/\(name)" }
+
+    static let summary = "Sur une île battue par les vents, un gardien solitaire découvre que sa lampe guide autre chose que des bateaux."
 
     func send(_ request: HTTPRequest) async throws(TransportError) -> HTTPResponse {
         let components = URLComponents(url: request.url, resolvingAgainstBaseURL: false)
@@ -61,7 +81,7 @@ final class DemoXtreamHTTPClient: HTTPClient {
             return HTTPResponse(statusCode: 200, headers: ["Content-Type": "video/mp2t"], body: data)
         }
         if path.hasSuffix("xmltv.php") {
-            return json("<?xml version=\"1.0\"?><tv></tv>")
+            return json(Self.xmltv())
         }
         switch action {
         case nil: return json(Self.authJSON())
@@ -72,22 +92,22 @@ final class DemoXtreamHTTPClient: HTTPClient {
             return json(#"[{"category_id":"60","category_name":"Démonstration","parent_id":0}]"#)
         case "get_vod_streams": return json(Self.moviesJSON)
         case "get_vod_info":
-            return json(#"{"info":{"plot":"Film de démonstration (vidéo locale).","genre":"Drame","duration_secs":60},"movie_data":{"container_extension":"mp4"}}"#)
+            return json(#"{"info":{"plot":"Deux sœurs traversent le désert à pied pour retrouver l’observatoire de leur enfance.","genre":"Aventure","duration_secs":6720,"backdrop_path":["http://demo.minuit.invalid/demo-art-etoiles.jpg"]},"movie_data":{"container_extension":"mp4"}}"#)
         case "get_series": return json(Self.seriesJSON)
         case "get_series_info": return json(Self.seriesInfoJSON)
         default: return HTTPResponse(statusCode: 404, body: Data())
         }
     }
 
-    // Films et séries inventés (affiches absentes : repli dégradé).
+    // Films et séries inventés ; « Marées d'hiver » n'a pas d'affiche (repli avec titre).
     static let moviesJSON = #"""
-    [{"stream_id":9001,"name":"Le Phare (2019)","stream_type":"movie","category_id":"60","container_extension":"mp4","added":"1700000300","rating":"7.2"},
+    [{"stream_id":9001,"name":"Le Phare (2019)","stream_type":"movie","category_id":"60","container_extension":"mp4","added":"1700000300","rating":"7.2","stream_icon":"http://demo.minuit.invalid/demo-art-phare.jpg"},
      {"stream_id":9002,"name":"Marées d'hiver","stream_type":"movie","category_id":"60","container_extension":"mp4","added":"1700000200"},
-     {"stream_id":9003,"name":"La Nuit des Étoiles","stream_type":"movie","category_id":"60","container_extension":"mkv","added":"1700000100"}]
+     {"stream_id":9003,"name":"La Nuit des Étoiles","stream_type":"movie","category_id":"60","container_extension":"mkv","added":"1700000100","stream_icon":"http://demo.minuit.invalid/demo-art-etoiles.jpg"}]
     """#
 
     static let seriesJSON = #"""
-    [{"series_id":77,"name":"L'Île (2021)","category_id":"60","plot":"Série de démonstration.","last_modified":"1700000400"}]
+    [{"series_id":77,"name":"L'Île (2021)","category_id":"60","cover":"http://demo.minuit.invalid/demo-art-mont.jpg","backdrop_path":["http://demo.minuit.invalid/demo-art-mont.jpg"],"plot":"Série de démonstration.","last_modified":"1700000400"}]
     """#
 
     static let seriesInfoJSON = #"""
@@ -116,10 +136,31 @@ final class DemoXtreamHTTPClient: HTTPClient {
 
     static func streamsJSON() -> String {
         "[" + channels.enumerated().map { index, c in
-            "{\"num\":\(index + 1),\"name\":\"\(c.name)\",\"stream_type\":\"live\",\"stream_id\":\(c.id),\"stream_icon\":\"\","
+            "{\"num\":\(index + 1),\"name\":\"\(c.name)\",\"stream_type\":\"live\",\"stream_id\":\(c.id),\"stream_icon\":\"\(c.logo.map { imageURL("demo-logo-\($0).png") } ?? "")\","
             + "\"epg_channel_id\":\"demo.\(c.id)\",\"category_id\":\"\(c.category)\",\"tv_archive\":\(c.archiveDays > 0 ? 1 : 0),"
             + "\"tv_archive_duration\":\(c.archiveDays)}"
         }.joined(separator: ",") + "]"
+    }
+
+    /// Guide XMLTV : mêmes programmes, avec leurs images (que l'API Xtream ne donne pas).
+    static func xmltv() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyyMMddHHmmss '+0000'"
+        let now = Int(Date().timeIntervalSince1970)
+        let base = now - now % 3600
+        var body = ""
+        for channel in channels {
+            for slot in -6..<12 {
+                let title = titles[abs(channel.id + slot) % titles.count]
+                let start = Date(timeIntervalSince1970: Double(base + slot * 3600))
+                let icon = artwork[title].map { "<icon src=\"\(imageURL("demo-art-\($0).jpg"))\"/>" } ?? ""
+                body += "<programme channel=\"demo.\(channel.id)\" start=\"\(formatter.string(from: start))\" "
+                    + "stop=\"\(formatter.string(from: start.addingTimeInterval(3600)))\"><title>\(title)</title><desc>\(summary)</desc>\(icon)</programme>"
+            }
+        }
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv>\(body)</tv>"
     }
 
     /// Programmes d'une heure (alignés sur l'heure pleine), de -6 h à +12 h.
@@ -132,7 +173,7 @@ final class DemoXtreamHTTPClient: HTTPClient {
             let start = base + slot * hour
             let title = titles[abs(streamID + slot) % titles.count]
             let encoded = Data(title.utf8).base64EncodedString()
-            let summary = Data("Programme de démonstration.".utf8).base64EncodedString()
+            let summary = Data(Self.summary.utf8).base64EncodedString()
             items.append("{\"id\":\"\(slot)\",\"title\":\"\(encoded)\",\"description\":\"\(summary)\","
                          + "\"start_timestamp\":\"\(start)\",\"stop_timestamp\":\"\(start + hour)\",\"has_archive\":\(slot < 0 ? 1 : 0)}")
         }

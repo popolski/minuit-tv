@@ -1,7 +1,9 @@
 # Builds de Minuit sur Codemagic (Mac mini M2, offre gratuite : 500 minutes macOS par mois),
 # comme Aurora. Même chaîne que .github/workflows/build.yml : tests du cœur, vérifications
 # statiques, IPA tvOS non signée et vérifiée, Release GitHub « build-NNN » (pour atvloadly).
-# Les tests d'interface (simulateur) ne sont pas lancés ici, pour ménager les minutes.
+# Les tests d'interface (simulateur) ne sont pas lancés à chaque version, pour ménager les
+# minutes : un push sur la branche « captures » lance le workflow du même nom, qui publie les
+# captures d'écran sur la branche ci-screenshots (aucune Release).
 #
 # Secret requis, saisi dans Codemagic (jamais dans ce dépôt) : groupe de variables « github »
 # contenant GITHUB_TOKEN, jeton GitHub ayant accès au dépôt popolski/minuit-tv avec la
@@ -95,3 +97,53 @@ workflows:
       - dist/SHA256SUMS.txt
       - build.log
       - core-tests.log
+
+  captures:
+    name: Captures d'écran (simulateur, mode démonstration)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: 27.1
+      groups:
+        - github
+    cache:
+      cache_paths:
+        - $CM_BUILD_DIR/App/.spm
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: captures
+          include: true
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - name: XcodeGen
+        script: |
+          brew install xcodegen
+          xcodegen generate --spec App/project.yml
+      - name: Compilation
+        script: |
+          DEVICE=$(xcrun simctl list devices available | grep -E "Apple TV 4K \(3rd generation\) \(" | grep -v "1080p" | head -n1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "DEVICE=$DEVICE" >> "$CM_ENV"
+          xcodebuild build-for-testing \
+            -project App/Minuit.xcodeproj -scheme Minuit -destination "id=$DEVICE" \
+            -derivedDataPath build/dd-test -clonedSourcePackagesDirPath App/.spm \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -n 60; sh scripts/publish-captures.sh; exit 1; }
+      - name: Tests d'interface et publication des captures
+        # Un échec de test n'empêche pas la publication : les captures servent à le comprendre.
+        script: |
+          STATUS=0
+          xcodebuild test-without-building \
+            -project App/Minuit.xcodeproj -scheme Minuit -destination "id=$DEVICE" \
+            -derivedDataPath build/dd-test -clonedSourcePackagesDirPath App/.spm \
+            -skipPackagePluginValidation -skipMacroValidation \
+            -resultBundlePath ui-tests.xcresult > ui-tests.log 2>&1 || STATUS=$?
+          grep -E "MINUIT-UITEST|Test Case .*(passed|failed)|error:|TEST (EXECUTE )?(SUCCEEDED|FAILED)" ui-tests.log | head -n 300 || true
+          sh scripts/publish-captures.sh
+          exit $STATUS
+    artifacts:
+      - build.log
+      - ui-tests.log

@@ -186,7 +186,7 @@ private struct LiveChrome: View {
                         Label("En pause", systemImage: "pause.fill").font(Theme.Typeface.caption(21))
                             .foregroundStyle(Theme.Palette.textPrimary)
                     }
-                    StatusBadge(kind: .live)
+                    LiveMark(size: 25)
                     if let label = LiveDelayClock.label(delay) {
                         // Retard sur le direct, en braise : le temps réel est la référence.
                         Text(label).font(Theme.Typeface.time(28)).foregroundStyle(Theme.Palette.ember)
@@ -218,15 +218,13 @@ private struct LiveChrome: View {
             parts.append(category.name)
         }
         if let quality = QualityBadge.parse(channel.name) { parts.append(quality.rawValue) }
-        if let archive = channel.archive, archive.days > 0 { parts.append("Replay \(archive.days) j") }
-        if let attempt = controller.activeAttempt { parts.append(attempt.format == .hls ? "HLS" : "MPEG-TS") }
-        return parts.joined(separator: " • ")
+        return parts.joined(separator: " · ")
     }
 
     private func bottom(current: Programme?, next: Programme?, now: Date, live: Date) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             if let current {
-                Text(current.title).font(Theme.Typeface.programme(44)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
+                Text(current.title).font(Theme.Typeface.hero(72)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
                 HStack(alignment: .top, spacing: 18) {
                     Text(current.start.clockText).font(Theme.Typeface.time(22))
                     LiveProgressBar(programme: current, watched: now, live: live)
@@ -347,7 +345,7 @@ private struct ControlButtons: View {
     private func label(for item: Item?) -> String {
         switch item {
         case .channels: return "Chaînes"
-        case .programmes: return "Programmes et replay"
+        case .programmes: return "Programmes"
         case .audio: return "Audio et informations"
         case .favorite: return isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"
         case .fill: return controller.fillsScreen ? "Image ajustée" : "Image plein écran"
@@ -434,8 +432,7 @@ private struct ChannelPanel: View {
         GlassPanel(edge: .leading, width: 900) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
-                    Text(title).font(Theme.Typeface.label(28)).foregroundStyle(Theme.Palette.textPrimary)
-                    Image(systemName: "chevron.right").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.Palette.textTertiary)
+                    Text(title).font(Theme.Typeface.display(44)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
                 }
                 .padding(.leading, 14)
                 ScrollViewReader { proxy in
@@ -443,10 +440,9 @@ private struct ChannelPanel: View {
                         LazyVStack(spacing: 8) {
                             ForEach(channels) { channel in
                                 Button { controller.playLive(channel.id); controller.panel = .none } label: {
-                                    ChannelRowContent(channel: channel, isCurrent: channel.id == controller.displayedChannel,
-                                                      logoSize: CGSize(width: 120, height: 68))
+                                    ChannelRowContent(channel: channel, isCurrent: channel.id == controller.displayedChannel)
                                 }
-                                .buttonStyle(GlassRowButtonStyle(horizontalPadding: 12, verticalPadding: 8))
+                                .buttonStyle(PlainRowButtonStyle())
                                 .focused($focused, equals: channel.id)
                                 .id(channel.id)
                                 .onAppear { app.epg.ensureFresh([channel.id]) }
@@ -514,7 +510,7 @@ private struct ProgrammePanel: View {
         let currentID = programmes.first { $0.isAiring(at: now) }?.id
         return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
+                LazyVStack(alignment: .leading, spacing: 2) {
                     if programmes.isEmpty {
                         Text("Aucun programme communiqué pour cette chaîne.")
                             .font(Theme.Typeface.body(24)).foregroundStyle(Theme.Palette.textSecondary).padding(24)
@@ -532,7 +528,7 @@ private struct ProgrammePanel: View {
                         } label: {
                             ProgrammeRow(programme: programme, availability: availability, now: now)
                         }
-                        .buttonStyle(GlassRowButtonStyle(horizontalPadding: 20, verticalPadding: 12))
+                        .buttonStyle(PlainRowButtonStyle(horizontalPadding: 20, verticalPadding: 13))
                         .focused($focused, equals: programme.id)
                         .id(programme.id)
                     }
@@ -606,7 +602,7 @@ private struct TransportPanel: View {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack(spacing: 16) {
                         StatusBadge(kind: archive.original.isStartOver ? .startOver : .replay)
-                        Text(archive.original.title).font(Theme.Typeface.programme(42)).lineLimit(1)
+                        Text(archive.original.title).font(Theme.Typeface.hero(60)).lineLimit(1).minimumScaleFactor(0.65)
                             .foregroundStyle(Theme.Palette.textPrimary)
                     }
                     HStack(spacing: 18) {

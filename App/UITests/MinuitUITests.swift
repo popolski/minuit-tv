@@ -71,19 +71,20 @@ final class MinuitUITests: XCTestCase {
         XCTAssertTrue(list.exists || onAir.exists, "catalogue de démonstration absent")
     }
 
-    /// Descend dans la barre latérale, choisit « Toutes les chaînes », puis va à droite
+    /// Va dans le menu de gauche, choisit « Toutes les chaînes », puis revient à droite
     /// jusqu'à la liste des chaînes.
     private func focusChannelList() {
         var n = 0
         while focusedID().hasPrefix("nav-") && n < 3 { press(.down); n += 1 }
-        // Sur « À l'antenne », le focus peut arriver directement dans la grille.
+        // Depuis la barre du haut, le focus arrive dans le contenu ou dans le menu.
         n = 0
-        while focusedID().hasPrefix("onair-") && n < 4 { press(.left); n += 1 }
+        while !focusedID().hasPrefix("sidebar-") && n < 6 { press(.left); n += 1 }
         n = 0
-        while focusedID() != "sidebar-Toutes les chaînes" && n < 4 {
-            press(focusedID() == "sidebar-À l'antenne" || focusedID().hasPrefix("nav-") ? .down : .up)
+        while focusedID() != "sidebar-Toutes les chaînes" && n < 8 {
+            press(focusedID() == "sidebar-À l'antenne" ? .down : .up)
             n += 1
         }
+        screenshot("02a-menu-deplie")
         Thread.sleep(forTimeInterval: 0.5)
         n = 0
         while !focusedID().hasPrefix("channel-") && n < 4 { press(.right); n += 1 }
@@ -199,13 +200,38 @@ final class MinuitUITests: XCTestCase {
         launch(["-demoLastChannel"])
         waitForCatalog()
         press(.down)
-        Thread.sleep(forTimeInterval: 1)
-        log("section au lancement : \(focusedID())")
-        press(.right)
         Thread.sleep(forTimeInterval: 2)
-        log("focus dans la grille : \(focusedID())")
+        log("focus au premier appui vers le bas : \(focusedID())")
+        if focusedID().hasPrefix("sidebar-") { press(.right) }
+        XCTAssertTrue(focusedID().hasPrefix("onair-"), "la rangée « À l'antenne » doit être focalisable")
+        Thread.sleep(forTimeInterval: 2)
         screenshot("16-a-l-antenne")
-        XCTAssertTrue(focusedID().hasPrefix("onair-"), "la grille « À l'antenne » doit être focalisable")
+        // Chaque carte change l'affiche : une image, un logo seul, une chaîne sans logo.
+        for step in 1...4 {
+            press(.right)
+            Thread.sleep(forTimeInterval: 2)
+            screenshot("17-affiche-\(step)")
+        }
+        XCTAssertTrue(focusedID().hasPrefix("onair-"), "le focus doit rester dans la rangée")
+        assertOnScreen(app.buttons["nav-live"], "navigation, rangée défilée")
+        press(.menu)
+        XCTAssertTrue(focusedID().hasPrefix("sidebar-"), "Retour depuis l'accueil doit mener au menu")
+    }
+
+    /// Guide : grille, fiche du programme focalisé.
+    func testGuideLayout() {
+        launch()
+        waitForCatalog()
+        var hops = 0
+        while focusedID() != "nav-guide" && hops < 6 { press(.right); hops += 1 }
+        press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        press(.down, times: 3)
+        Thread.sleep(forTimeInterval: 3)
+        assertRunning("guide")
+        screenshot("18-guide")
+        press(.menu)
+        assertOnScreen(app.buttons["nav-guide"], "navigation sur le guide")
     }
 
     /// Écran Diagnostics : mise en page dans l'écran (pas de débordement).
@@ -243,7 +269,12 @@ final class MinuitUITests: XCTestCase {
         press(.down)
         hops = 0
         while !focusedID().hasPrefix("vod-m") && hops < 4 { press(.right); hops += 1 }
-        log("focus dans la grille : \(focusedID())")
+        log("focus dans les rangées : \(focusedID())")
+        Thread.sleep(forTimeInterval: 2)
+        screenshot("20b-films-affiche")
+        press(.right, times: 2)
+        Thread.sleep(forTimeInterval: 2)
+        screenshot("20c-films-sans-affiche")
         press(.select)
         Thread.sleep(forTimeInterval: 2)
         assertRunning("ouverture de la fiche")

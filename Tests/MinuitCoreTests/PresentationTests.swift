@@ -22,6 +22,17 @@ final class PresentationTests: XCTestCase {
         XCTAssertNil(QualityBadge.parse("France 5"))
     }
 
+    func testRemainingTimeLabel() {
+        let now = utc("2026-11-02 20:00")
+        XCTAssertEqual(RemainingTime.label(until: utc("2026-11-02 20:41"), from: now), "Encore 41 min")
+        XCTAssertEqual(RemainingTime.label(until: utc("2026-11-02 21:26"), from: now), "Encore 1 h 26")
+        XCTAssertEqual(RemainingTime.label(until: utc("2026-11-02 22:00"), from: now), "Encore 2 h")
+        XCTAssertEqual(RemainingTime.label(until: utc("2026-11-02 22:05"), from: now), "Encore 2 h 05")
+        // Moins d'une minute : jamais « Encore 0 min » ; programme fini : rien.
+        XCTAssertEqual(RemainingTime.label(until: now.addingTimeInterval(20), from: now), "Se termine")
+        XCTAssertNil(RemainingTime.label(until: now, from: now))
+    }
+
     func testLogoTileStyle() {
         let red = LogoTile.RGB(r: 0.8, g: 0.1, b: 0.1)
         XCTAssertEqual(LogoTile.style(for: .init(edgeOpacity: 1, edgeColor: red, edgeVariance: 0.02, contentLuminance: 0.4)), .solid(red))

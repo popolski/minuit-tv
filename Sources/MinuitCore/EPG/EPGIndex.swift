@@ -104,13 +104,16 @@ public struct EPGIndex: Sendable, Codable, Equatable {
                 kept.append(programme)
             } else if programme.source > incomingRank {
                 // L'existant est plus riche : on le garde, et on retire les entrants qui le chevauchent.
-                kept.append(programme)
+                // Seules lui sont reprises les informations qu'il n'a pas (image, genre).
+                var completed = programme
+                if let match = cleaned.first(where: { $0.start == programme.start }) { completed.fillGaps(from: match) }
+                kept.append(completed)
                 accepted.removeAll { $0.start < programme.end && $0.end > programme.start }
             } else if programme.source == incomingRank || programme.source < incomingRank {
                 // Conserve l'indicateur d'archive connu si la nouvelle source l'ignore.
-                if programme.archiveFlag != nil,
-                   let index = accepted.firstIndex(where: { $0.start == programme.start && $0.archiveFlag == nil }) {
-                    accepted[index].archiveFlag = programme.archiveFlag
+                // et l'image ou le genre, que seul le guide XMLTV fournit.
+                if let index = accepted.firstIndex(where: { $0.start == programme.start }) {
+                    accepted[index].fillGaps(from: programme)
                 }
             }
         }

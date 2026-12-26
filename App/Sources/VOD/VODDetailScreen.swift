@@ -18,22 +18,28 @@ struct VODDetailScreen: View {
     }
 }
 
-/// Fond de fiche : image très large à droite, voiles pour la lisibilité.
+/// Fond de fiche : la même illustration plein écran que dans les rangées.
 private struct DetailBackdrop: View {
-    let url: URL?
+    /// Images possibles, de la plus large à l'affiche.
+    let urls: [URL]
+    @State private var artwork: HeroArtwork?
 
     var body: some View {
-        ZStack {
-            Theme.Palette.backdrop
-            if let url {
-                RemoteImage(url: url, maxPixel: 1920)
-                    .opacity(0.55)
+        Theme.Palette.backdrop
+            .overlay(alignment: .topTrailing) {
+                ZStack(alignment: .topTrailing) {
+                    if let artwork {
+                        HeroArtworkView(artwork: artwork).id(artwork.id).transition(.opacity)
+                    }
+                }
+                .animation(Theme.Motion.backdrop, value: artwork)
             }
-            Theme.Palette.scrimLeading
-            LinearGradient(colors: [.clear, Theme.Palette.night.opacity(0.9)], startPoint: .center, endPoint: .bottom)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
+            .clipped()
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .task(id: urls) {
+                if let loaded = await HeroArtwork.load(urls: urls, logoURL: nil), !Task.isCancelled { artwork = loaded }
+            }
     }
 }
 
@@ -44,22 +50,18 @@ private struct DetailHeader: View {
     let people: [(label: String, value: String?)]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text(title).font(Theme.Typeface.display(60)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(2)
-            if !meta.isEmpty {
-                Text(meta).font(Theme.Typeface.label(24)).foregroundStyle(Theme.Palette.textSecondary)
-            }
-            if let plot {
-                Text(plot).font(Theme.Typeface.body(25)).foregroundStyle(Theme.Palette.textPrimary.opacity(0.9))
-                    .lineLimit(6).frame(maxWidth: 1000, alignment: .leading)
-            }
-            ForEach(people.indices, id: \.self) { index in
-                if let value = people[index].value {
-                    (Text(people[index].label + " ").foregroundStyle(Theme.Palette.textTertiary)
-                     + Text(value).foregroundStyle(Theme.Palette.textSecondary))
-                        .font(Theme.Typeface.caption(21)).lineLimit(1).frame(maxWidth: 1000, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            HeroText(title: title, meta: meta, summary: plot, titleSize: 100, summaryLines: 5)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(people.indices, id: \.self) { index in
+                    if let value = people[index].value {
+                        (Text(people[index].label + "  ").foregroundStyle(Theme.Palette.textTertiary)
+                         + Text(value).foregroundStyle(Theme.Palette.textSecondary))
+                            .font(Theme.Typeface.caption(22)).lineLimit(1).frame(maxWidth: 820, alignment: .leading)
+                    }
                 }
             }
+            .padding(.top, 24)
         }
     }
 }
@@ -94,43 +96,38 @@ private struct MovieDetailView: View {
         let resume = app.vod.progress.resumePosition(key)
         let entry = app.vod.progress.entry(key)
         ZStack(alignment: .topLeading) {
-            DetailBackdrop(url: details?.backdropURL ?? details?.posterURL ?? movie.posterURL)
-            HStack(alignment: .top, spacing: 60) {
-                RemoteImage(url: details?.posterURL ?? movie.posterURL, maxPixel: 700)
-                    .frame(width: 340, height: 510)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .shadow(color: .black.opacity(0.5), radius: 30, y: 14)
-                VStack(alignment: .leading, spacing: 30) {
-                    DetailHeader(title: VODText.title(movie.name),
-                                 meta: VODFormat.meta(year: details?.year ?? movie.year, genre: details?.genre,
-                                                      duration: details?.durationSeconds, rating: details?.rating ?? movie.rating),
-                                 plot: details?.plot ?? (loading ? nil : "Pas de résumé fourni."),
-                                 people: [("Réalisation", details?.director), ("Avec", details?.cast)])
-                    if let entry, !entry.finished, resume != nil {
-                        HStack(spacing: 14) {
-                            ProgressLine(progress: entry.fraction, height: 5).frame(width: 300)
-                            Text(VODFormat.remaining(position: entry.position, duration: entry.duration))
-                                .font(Theme.Typeface.caption()).foregroundStyle(Theme.Palette.textSecondary)
-                        }
+            // Tant que la fiche charge, rien : l'affiche verticale ne fait pas un éclair avant l'image large.
+            DetailBackdrop(urls: loading ? [] : [details?.backdropURL, details?.posterURL, movie.posterURL].compactMap { $0 })
+            VStack(alignment: .leading, spacing: 34) {
+                DetailHeader(title: VODText.title(movie.name),
+                             meta: VODFormat.meta(year: details?.year ?? movie.year, genre: details?.genre,
+                                                  duration: details?.durationSeconds, rating: details?.rating ?? movie.rating),
+                             plot: details?.plot ?? (loading ? nil : "Pas de résumé fourni."),
+                             people: [("Réalisation", details?.director), ("Avec", details?.cast)])
+                if let entry, !entry.finished, resume != nil {
+                    HStack(spacing: 14) {
+                        ProgressLine(progress: entry.fraction, height: 5).frame(width: 300)
+                        Text(VODFormat.remaining(position: entry.position, duration: entry.duration))
+                            .font(Theme.Typeface.caption()).foregroundStyle(Theme.Palette.textSecondary)
                     }
-                    HStack(spacing: 24) {
-                        if let resume {
-                            ActionButton(title: "Reprendre à \(VODFormat.clock(resume))", icon: "play.fill", identifier: "vod-play") { play(from: resume) }
-                            ActionButton(title: "Depuis le début", icon: "backward.end.fill") { play(from: 0) }
-                        } else {
-                            ActionButton(title: "Lecture", icon: "play.fill", identifier: "vod-play") { play(from: 0) }
-                        }
-                        let finished = entry?.finished ?? false
-                        ActionButton(title: finished ? "Marquer comme non vu" : "Marquer comme vu",
-                                     icon: finished ? "eye.slash" : "checkmark") {
-                            app.vod.setFinished(progressTemplate, !finished)
-                        }
-                    }
-                    .focusSection()
                 }
+                HStack(spacing: 24) {
+                    if let resume {
+                        ActionButton(title: "Reprendre à \(VODFormat.clock(resume))", icon: "play.fill", identifier: "vod-play") { play(from: resume) }
+                        ActionButton(title: "Depuis le début", icon: "backward.end.fill") { play(from: 0) }
+                    } else {
+                        ActionButton(title: "Lecture", icon: "play.fill", identifier: "vod-play") { play(from: 0) }
+                    }
+                    let finished = entry?.finished ?? false
+                    ActionButton(title: finished ? "Marquer comme non vu" : "Marquer comme vu",
+                                 icon: finished ? "eye.slash" : "checkmark") {
+                        app.vod.setFinished(progressTemplate, !finished)
+                    }
+                }
+                .focusSection()
             }
-            .padding(.horizontal, Theme.Metrics.safeHorizontal + 20)
-            .padding(.top, 110)
+            .padding(.horizontal, 100)
+            .padding(.top, 200)
         }
         .task(id: movie.id) {
             loading = true
@@ -169,7 +166,9 @@ private struct SeriesDetailView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            DetailBackdrop(url: details?.backdropURL ?? series.backdropURL ?? series.posterURL)
+            DetailBackdrop(urls: loading ? [series.backdropURL].compactMap { $0 } : [details?.backdropURL, series.backdropURL, series.posterURL].compactMap { $0 })
+            // Les épisodes se lisent sur la nuit, l'image reste visible derrière.
+            Theme.Palette.night.opacity(0.35).ignoresSafeArea()
             HStack(alignment: .top, spacing: 50) {
                 VStack(alignment: .leading, spacing: 30) {
                     DetailHeader(title: VODText.title(series.name),
@@ -182,13 +181,18 @@ private struct SeriesDetailView: View {
                             .focusSection()
                     }
                 }
-                .frame(width: 860, alignment: .leading)
+                .frame(width: 820, alignment: .leading)
                 episodesPanel
+                    .padding(.vertical, 30)
+                    .padding(.horizontal, 20)
+                    .background(RoundedRectangle(cornerRadius: 36, style: .continuous).fill(Theme.Palette.night.opacity(0.55)))
                     .frame(maxWidth: .infinity)
                     .focusSection()
             }
-            .padding(.horizontal, Theme.Metrics.safeHorizontal + 20)
-            .padding(.top, 100)
+            .padding(.leading, 100)
+            .padding(.trailing, Theme.Metrics.safeHorizontal)
+            .padding(.top, 120)
+            .padding(.bottom, 60)
         }
         .task(id: series.id) {
             loading = true
@@ -223,7 +227,7 @@ private struct SeriesDetailView: View {
                     .focusSection()
                 }
                 ScrollView {
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: 2) {
                         ForEach(details.episodes(inSeason: current)) { episode in
                             episodeRow(episode, details: details)
                         }
@@ -271,7 +275,7 @@ private struct SeriesDetailView: View {
                 }
             }
         }
-        .buttonStyle(GlassRowButtonStyle(horizontalPadding: 18, verticalPadding: 12))
+        .buttonStyle(PlainRowButtonStyle())
         .focused($focusedEpisode, equals: episode.id)
         .accessibilityIdentifier("episode-\(episode.id)")
         .contextMenu {

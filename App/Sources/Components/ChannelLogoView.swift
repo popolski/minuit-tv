@@ -40,7 +40,7 @@ final class LogoCache: @unchecked Sendable {
         let task: Task<PreparedLogo?, Never> = lock.withLock {
             if let existing = inflight[url] { return existing }
             let task = Task<PreparedLogo?, Never>.detached(priority: .utility) { [session] in
-                guard let (data, response) = try? await session.data(from: url),
+                guard let (data, response) = try? await session.data(from: DemoMode.assetURL(for: url)),
                       (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
                       let image = UIImage(data: data) else { return nil }
                 let prepared = image.preparingForDisplay() ?? image
@@ -131,6 +131,8 @@ extension LogoTile.Style {
 struct ChannelLogoView: View {
     let channel: Channel
     var size: CGSize = Theme.Metrics.logoSize
+    /// Faux : le logo seul, sur le fond déjà coloré de l'image qui le contient.
+    var showsTile = true
     var onLoaded: ((PreparedLogo) -> Void)? = nil
 
     @State private var logo: PreparedLogo?
@@ -139,7 +141,7 @@ struct ChannelLogoView: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size.height * 0.2, style: .continuous)
-                .fill(logo?.tile.background ?? (onPill ? Theme.Palette.onFocus.opacity(0.08) : Color.white.opacity(0.1)))
+                .fill(!showsTile ? Color.clear : logo?.tile.background ?? (onPill ? Theme.Palette.onFocus.opacity(0.08) : Color.white.opacity(0.1)))
             if let logo {
                 Image(uiImage: logo.image)
                     .resizable()

@@ -68,7 +68,7 @@ struct SettingsView: View {
                 Image(systemName: "chevron.right").font(.system(size: 20, weight: .bold)).tertiaryText()
             }
         }
-        .buttonStyle(GlassRowButtonStyle(horizontalPadding: 24, verticalPadding: 16))
+        .buttonStyle(PlainRowButtonStyle(horizontalPadding: 24, verticalPadding: 18))
     }
 }
 

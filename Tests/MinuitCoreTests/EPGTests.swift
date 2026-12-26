@@ -135,6 +135,30 @@ final class EPGIndexTests: XCTestCase {
         XCTAssertEqual(index.programmes(for: channel).map(\.title), ["X0", "F1", "F2", "S2"])
     }
 
+    /// Le guide XMLTV apporte les images, le guide détaillé Xtream non : aucune des deux
+    /// fusions (dans un sens ou dans l'autre) ne doit faire disparaître l'image d'un programme.
+    func testMergeKeepsProgrammeImages() {
+        let image = URL(string: "http://images.example/phare.jpg")!
+        var withImage = p("2026-11-02 11:00", "2026-11-02 12:00", "X1")
+        withImage.imageURL = image
+        withImage.category = "Film"
+        let detailed = p("2026-11-02 11:00", "2026-11-02 12:00", "F1", source: .xtreamFull, archive: true)
+
+        var index = EPGIndex()
+        index.replace([withImage], for: channel, at: Date())
+        index.merge([detailed], for: channel, at: Date())
+        XCTAssertEqual(index.programmes(for: channel).map(\.title), ["F1"])
+        XCTAssertEqual(index.programmes(for: channel).first?.imageURL, image)
+        XCTAssertEqual(index.programmes(for: channel).first?.category, "Film")
+
+        var reversed = EPGIndex()
+        reversed.replace([detailed], for: channel, at: Date())
+        reversed.merge([withImage], for: channel, at: Date())
+        XCTAssertEqual(reversed.programmes(for: channel).map(\.title), ["F1"])
+        XCTAssertEqual(reversed.programmes(for: channel).first?.imageURL, image)
+        XCTAssertEqual(reversed.programmes(for: channel).first?.archiveFlag, true)
+    }
+
     func testPrune() {
         var index = EPGIndex()
         index.replace([p("2026-11-01 10:00", "2026-11-01 11:00", "Old"), p("2026-11-02 10:00", "2026-11-02 11:00", "New")], for: channel, at: Date())

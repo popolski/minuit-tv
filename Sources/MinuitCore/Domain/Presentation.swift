@@ -14,6 +14,20 @@ public enum Greeting {
     }
 }
 
+/// Temps restant d'un programme en cours (« Encore 41 min », « Encore 1 h 26 »).
+public enum RemainingTime {
+    /// `nil` si le programme est terminé.
+    public static func label(until end: Date, from now: Date) -> String? {
+        let seconds = end.timeIntervalSince(now)
+        guard seconds > 0 else { return nil }
+        let minutes = Int((seconds / 60).rounded(.down))
+        if minutes < 1 { return "Se termine" }
+        if minutes < 60 { return "Encore \(minutes) min" }
+        let rest = minutes % 60
+        return rest == 0 ? "Encore \(minutes / 60) h" : "Encore \(minutes / 60) h \(rest < 10 ? "0" : "")\(rest)"
+    }
+}
+
 /// Qualité annoncée par le nom de la chaîne (« TF1 FHD », « Canal+ 4K », « M6 ᴴᴰ »).
 /// Indication seulement : la résolution réelle n'est connue qu'à la lecture.
 public enum QualityBadge: String, Sendable, Hashable, CaseIterable {

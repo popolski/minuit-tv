@@ -11,7 +11,6 @@ final class ProgrammeCell: UICollectionViewCell {
         var timeText: String
         var isNow: Bool
         var isPast: Bool
-        var hasReplay: Bool
         var isGap: Bool
         var progress: Double
     }
@@ -50,13 +49,9 @@ private struct ProgrammeCellContent: View {
                 if model.isNow { Circle().fill(Theme.Palette.ember).frame(width: 9, height: 9) }
                 Text(model.timeText).font(Theme.Typeface.time(19))
                     .foregroundStyle(focused ? Theme.Palette.onFocusSecondary : Theme.Palette.textSecondary)
-                if model.hasReplay {
-                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 17))
-                        .foregroundStyle(focused ? Theme.Palette.onFocus : Theme.Palette.archive)
-                }
             }
             Text(model.title)
-                .font(model.isGap ? Theme.Typeface.body(22) : Theme.Typeface.programme(23))
+                .font(model.isGap ? Theme.Typeface.body(22) : Theme.Typeface.programme(24))
                 .foregroundStyle(titleColor)
                 .lineLimit(2)
             Spacer(minLength: 0)
@@ -77,14 +72,14 @@ private struct ProgrammeCellContent: View {
 
     private var titleColor: Color {
         if focused { return Theme.Palette.onFocus }
-        if model.isGap || (model.isPast && !model.hasReplay) { return Theme.Palette.textTertiary }
+        if model.isGap || model.isPast { return Theme.Palette.textTertiary }
         return Theme.Palette.textPrimary
     }
 
     private var fill: Color {
         if focused { return Theme.Palette.focusFill }
-        if model.isNow { return Color.white.opacity(0.16) }
-        return model.isGap ? Color.white.opacity(0.04) : Theme.Palette.glass
+        if model.isNow { return Color.white.opacity(0.14) }
+        return Color.white.opacity(model.isGap || model.isPast ? 0.025 : 0.055)
     }
 }
 

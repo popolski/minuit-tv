@@ -47,6 +47,13 @@ public struct Programme: Hashable, Sendable, Codable, Identifiable {
         self.source = source
     }
 
+    /// Complète les informations absentes par celles d'une autre source, sans rien remplacer.
+    mutating func fillGaps(from other: Programme) {
+        if archiveFlag == nil { archiveFlag = other.archiveFlag }
+        if imageURL == nil { imageURL = other.imageURL }
+        if category == nil { category = other.category }
+    }
+
     public var id: String { "\(channel.rawValue)-\(Int(start.timeIntervalSince1970))" }
     public var duration: TimeInterval { end.timeIntervalSince(start) }
     public var interval: DateInterval { DateInterval(start: start, end: max(start, end)) }
