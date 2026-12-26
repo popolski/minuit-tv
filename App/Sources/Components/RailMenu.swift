@@ -105,6 +105,10 @@ private struct RailButtonStyle: ButtonStyle {
                     Capsule(style: .continuous)
                         .fill(isFocused ? Theme.Palette.focusFill : (isSelected ? Color.white.opacity(0.14) : Color.clear))
                 )
+                // La pastille dépliée déborde à droite, mais la place du bouton reste celle de
+                // l'icône : le menu ne recouvre pas la première carte pour le moteur de focus, et
+                // la flèche droite y mène toujours.
+                .frame(width: 64, height: 64, alignment: .leading)
                 .animation(Theme.Motion.quick, value: isFocused)
         }
     }

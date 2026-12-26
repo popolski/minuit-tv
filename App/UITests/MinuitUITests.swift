@@ -325,6 +325,8 @@ final class MinuitUITests: XCTestCase {
         log("focus dans la grille : \(focusedID())")
         screenshot("25-series-grille")
         assertRunning("grille des séries")
+        XCTAssertTrue(focusedID().hasPrefix("vod-s") && !focusedID().hasPrefix("vod-sidebar-"),
+                      "la flèche droite doit mener du menu à la première affiche, même s'il n'y en a qu'une")
     }
 
     func testBackNavigationReachesMenu() {

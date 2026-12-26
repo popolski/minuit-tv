@@ -327,7 +327,11 @@ struct PreviewBox: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .shadow(color: .black.opacity(0.4), radius: 36, y: 18)
+        // Ombre portée par une forme placée dessous, pas par la vidéo elle-même.
+        .background(
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(Theme.Palette.night)
+                .shadow(color: .black.opacity(0.4), radius: 36, y: 18)
+        )
     }
 }
 

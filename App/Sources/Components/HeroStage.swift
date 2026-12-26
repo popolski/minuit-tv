@@ -121,6 +121,7 @@ struct HeroArtworkView: View {
                     .mask { fade }
                 ZStack {
                     RoundedRectangle(cornerRadius: 40, style: .continuous).fill(logo.tile.background)
+                        .shadow(color: .black.opacity(0.4), radius: 40, y: 20)
                     Image(uiImage: logo.image)
                         .resizable()
                         .interpolation(.high)
@@ -129,7 +130,6 @@ struct HeroArtworkView: View {
                         .padding(.vertical, 50)
                 }
                 .frame(width: 560, height: 315)
-                .shadow(color: .black.opacity(0.4), radius: 40, y: 20)
                 .padding(.top, 210)
                 .padding(.trailing, 190)
             }

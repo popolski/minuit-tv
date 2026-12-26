@@ -60,16 +60,6 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         observeEPG()
     }
 
-    /// L'écran SwiftUI occupe toute la dalle et pose ses marges : la zone sûre de tvOS est
-    /// annulée ici, sinon elle décale le contenu des cases proches des bords.
-    override func viewSafeAreaInsetsDidChange() {
-        super.viewSafeAreaInsetsDidChange()
-        let safe = view.safeAreaInsets, extra = additionalSafeAreaInsets
-        let cancelled = UIEdgeInsets(top: extra.top - safe.top, left: extra.left - safe.left,
-                                     bottom: extra.bottom - safe.bottom, right: extra.right - safe.right)
-        if safe != .zero, cancelled != extra { additionalSafeAreaInsets = cancelled }
-    }
-
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         observing = true

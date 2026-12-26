@@ -42,7 +42,9 @@ final class ProgrammeCell: UICollectionViewCell {
     private func render(focused: Bool) {
         guard let model else { return }
         contentConfiguration = UIHostingConfiguration {
+            // Près des bords de l'écran, la zone sûre de tvOS décalerait le contenu dans la case.
             ProgrammeCellContent(model: model, focused: focused, hiddenWidth: hiddenWidth)
+                .ignoresSafeArea()
         }
         .margins(.all, 0)
     }
@@ -119,6 +121,7 @@ final class ChannelHeaderView: UICollectionReusableView {
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.Palette.night.opacity(0.97))
+            .ignoresSafeArea()
         }
         .margins(.all, 0)
         .makeContentView()
