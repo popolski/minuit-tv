@@ -33,6 +33,8 @@ workflows:
           source: true
       cancel_previous_builds: true
     scripts:
+      - name: Jeton GitHub valide
+        script: sh scripts/check-github-token.sh
       - name: Version
         script: |
           MINUIT_BUILD=$((BUILD_NUMBER + 100))
@@ -118,6 +120,8 @@ workflows:
           source: true
       cancel_previous_builds: true
     scripts:
+      - name: Jeton GitHub valide
+        script: sh scripts/check-github-token.sh
       - name: XcodeGen
         script: |
           brew install xcodegen
@@ -148,3 +152,4 @@ workflows:
     artifacts:
       - build.log
       - ui-tests.log
+      - shots/blocages.txt

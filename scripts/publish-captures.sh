@@ -37,6 +37,17 @@ if [ -d ui-tests.xcresult ]; then
     name=$(basename "$f")
     sips -s format jpeg -s formatOptions 80 -Z 1920 "$f" --out "shots/${name%.*}.jpg" > /dev/null 2>&1 || true
   done
+  # Blocages : XCTest joint un relevé (spindump) ; seule la pile du fil principal de Minuit
+  # est gardée, et affichée dans le journal.
+  for f in raw-shots/*.txt; do
+    [ -f "$f" ] || continue
+    awk -v name="$(basename "$f")" '
+      /^Process:/ { mine = ($0 ~ /^Process: +Minuit( \[|$)/); show = 0 }
+      mine && /^ *Thread 0x/ { show = ($0 ~ /com.apple.main-thread/ && !done) ; if (show) { done = 1; print "=== " name } }
+      show && n < 120 { print; n++ }
+      END { if (!done) print "=== " name " : fil principal de Minuit absent du relevé" }' "$f"
+  done > shots/blocages.txt
+  cat shots/blocages.txt
   du -sh raw-shots shots
   publish "Captures Codemagic ${BUILD_NUMBER:-?}"
 fi
