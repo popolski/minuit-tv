@@ -43,8 +43,13 @@ final class ProgrammeCell: UICollectionViewCell {
     private func render(focused: Bool) {
         guard let model else { return }
         let configuration = UIHostingConfiguration {
-            // Près des bords de l'écran, la zone sûre de tvOS décalerait le contenu dans la case.
-            ProgrammeCellContent(model: model, focused: focused, hiddenWidth: hiddenWidth)
+            // Près des bords de l'écran, la zone sûre de tvOS réduit la place : le contenu, plus
+            // haut qu'elle, débordait sur la ligne du dessus. Le fond vide, sans taille minimale,
+            // occupe exactement la case ; le contenu y est posé en haut à gauche.
+            Color.clear
+                .overlay(alignment: .topLeading) {
+                    ProgrammeCellContent(model: model, focused: focused, hiddenWidth: hiddenWidth)
+                }
                 .ignoresSafeArea()
         }
         .margins(.all, 0)
