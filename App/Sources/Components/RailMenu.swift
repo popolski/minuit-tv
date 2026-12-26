@@ -49,7 +49,7 @@ struct RailMenu<Value: Hashable>: View {
         .background(alignment: .leading) {
             // Voile sous les noms : le contenu recouvert reste devinable, sans gêner la lecture.
             LinearGradient(stops: [.init(color: Theme.Palette.night, location: 0),
-                                   .init(color: Theme.Palette.night.opacity(0.94), location: 0.6),
+                                   .init(color: Theme.Palette.night.opacity(0.985), location: 0.62),
                                    .init(color: Theme.Palette.night.opacity(0), location: 1)],
                            startPoint: .leading, endPoint: .trailing)
                 .frame(width: 780)

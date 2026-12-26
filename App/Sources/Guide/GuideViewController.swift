@@ -60,6 +60,16 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         observeEPG()
     }
 
+    /// L'écran SwiftUI occupe toute la dalle et pose ses marges : la zone sûre de tvOS est
+    /// annulée ici, sinon elle décale le contenu des cases proches des bords.
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        let safe = view.safeAreaInsets, extra = additionalSafeAreaInsets
+        let cancelled = UIEdgeInsets(top: extra.top - safe.top, left: extra.left - safe.left,
+                                     bottom: extra.bottom - safe.bottom, right: extra.right - safe.right)
+        if safe != .zero, cancelled != extra { additionalSafeAreaInsets = cancelled }
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         observing = true
@@ -184,16 +194,17 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         let rowSlots = slots(indexPath.section)
         guard rowSlots.indices.contains(indexPath.item) else { return cell }
         let now = Date()
+        let hidden = hiddenWidth(at: indexPath)
         switch rowSlots[indexPath.item] {
         case .programme(let programme):
             cell.configure(.init(title: programme.title,
                                  timeText: "\(programme.start.clockText) – \(programme.end.clockText)",
                                  isNow: programme.isAiring(at: now), isPast: programme.hasEnded(at: now),
-                                 isGap: false, progress: programme.progress(at: now)))
+                                 isGap: false, progress: programme.progress(at: now)), hiddenWidth: hidden)
         case .gap(let interval):
             cell.configure(.init(title: "Non communiqué", timeText: interval.start.clockText,
                                  isNow: interval.contains(now), isPast: interval.end <= now,
-                                 isGap: true, progress: 0))
+                                 isGap: true, progress: 0), hiddenWidth: hidden)
         }
         return cell
     }
@@ -272,9 +283,27 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         fetchWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.requestVisibleEPG() }
+        let work = DispatchWorkItem { [weak self] in
+            self?.revealTitles()
+            self?.requestVisibleEPG()
+        }
         fetchWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    /// Largeur d'une case cachée par la colonne des chaînes. Une case presque entièrement
+    /// cachée garde son texte en place : il n'aurait plus la largeur de s'afficher.
+    private func hiddenWidth(at indexPath: IndexPath) -> CGFloat {
+        guard let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return 0 }
+        let hidden = collectionView.contentOffset.x + layout.channelColumnWidth - frame.minX
+        return hidden > 0 && frame.width - hidden > 120 ? hidden : 0
+    }
+
+    /// Défilement terminé : les titres des cases entamées se replacent dans la partie visible.
+    private func revealTitles() {
+        for indexPath in collectionView.indexPathsForVisibleItems {
+            (collectionView.cellForItem(at: indexPath) as? ProgrammeCell)?.setHiddenWidth(hiddenWidth(at: indexPath))
+        }
     }
 
     /// Ne demande le guide que pour les chaînes visibles (plus une marge).
@@ -447,6 +476,8 @@ private struct GuideGroupBar: View {
                 .padding(.horizontal, 4)
             }
             .scrollClipDisabled()
+            // Hauteur fixe : une rangée paresseuse prendrait sinon la moitié de l'écran à la grille.
+            .frame(height: 72)
             .onAppear { proxy.scrollTo(selected, anchor: .center) }
         }
     }

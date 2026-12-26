@@ -303,6 +303,30 @@ final class MinuitUITests: XCTestCase {
         assertOnScreen(app.buttons["nav-movies"], "capsule de navigation après la fiche")
     }
 
+    /// Séries : rangées, puis grille « Toutes les séries » par le menu de gauche.
+    func testSeriesShelvesAndGrid() {
+        launch()
+        waitForCatalog()
+        var hops = 0
+        while focusedID() != "nav-series" && hops < 6 { press(.right); hops += 1 }
+        press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        press(.down)
+        Thread.sleep(forTimeInterval: 2)
+        screenshot("24-series")
+        hops = 0
+        while !focusedID().hasPrefix("vod-sidebar-") && hops < 6 { press(.left); hops += 1 }
+        press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        log("menu des séries : \(focusedID())")
+        XCTAssertTrue(focusedID().hasPrefix("vod-sidebar-"), "le menu des séries doit être atteignable")
+        press(.right)
+        Thread.sleep(forTimeInterval: 2)
+        log("focus dans la grille : \(focusedID())")
+        screenshot("25-series-grille")
+        assertRunning("grille des séries")
+    }
+
     func testBackNavigationReachesMenu() {
         launch()
         waitForCatalog()

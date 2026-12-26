@@ -16,9 +16,11 @@ enum DemoMode {
     )
 
     /// Vidéo locale lue à la place des flux (fichier embarqué dans l'application).
+    /// Vidéo muette : sur les Mac de Codemagic, sans sortie audio, le rendu audio du système ne
+    /// répond pas et bloque le fil principal (AetherEngine, chemin logiciel du simulateur).
     static var mediaURL: URL? {
-        Bundle.main.url(forResource: "demo-h264-aac", withExtension: "mp4")
-            ?? Bundle.main.url(forResource: "demo-h264-aac", withExtension: "mp4", subdirectory: "TestMedia")
+        Bundle.main.url(forResource: "demo-h264", withExtension: "mp4")
+            ?? Bundle.main.url(forResource: "demo-h264", withExtension: "mp4", subdirectory: "TestMedia")
     }
 
     /// Images de démonstration : dessinées pour les captures d'écran et embarquées ; leur

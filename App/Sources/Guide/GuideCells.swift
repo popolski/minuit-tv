@@ -16,9 +16,18 @@ final class ProgrammeCell: UICollectionViewCell {
     }
 
     private var model: Model?
+    /// Partie de la case passée sous la colonne des chaînes : le texte commence après.
+    private var hiddenWidth: CGFloat = 0
 
-    func configure(_ model: Model) {
+    func configure(_ model: Model, hiddenWidth: CGFloat) {
         self.model = model
+        self.hiddenWidth = hiddenWidth
+        render(focused: isFocused)
+    }
+
+    func setHiddenWidth(_ width: CGFloat) {
+        guard abs(width - hiddenWidth) > 1 else { return }
+        hiddenWidth = width
         render(focused: isFocused)
     }
 
@@ -33,7 +42,7 @@ final class ProgrammeCell: UICollectionViewCell {
     private func render(focused: Bool) {
         guard let model else { return }
         contentConfiguration = UIHostingConfiguration {
-            ProgrammeCellContent(model: model, focused: focused)
+            ProgrammeCellContent(model: model, focused: focused, hiddenWidth: hiddenWidth)
         }
         .margins(.all, 0)
     }
@@ -42,6 +51,7 @@ final class ProgrammeCell: UICollectionViewCell {
 private struct ProgrammeCellContent: View {
     let model: ProgrammeCell.Model
     let focused: Bool
+    let hiddenWidth: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -50,10 +60,12 @@ private struct ProgrammeCellContent: View {
                 Text(model.timeText).font(Theme.Typeface.time(19))
                     .foregroundStyle(focused ? Theme.Palette.onFocusSecondary : Theme.Palette.textSecondary)
             }
+            .padding(.leading, hiddenWidth)
             Text(model.title)
                 .font(model.isGap ? Theme.Typeface.body(22) : Theme.Typeface.programme(24))
                 .foregroundStyle(titleColor)
                 .lineLimit(2)
+                .padding(.leading, hiddenWidth)
             Spacer(minLength: 0)
             if model.isNow {
                 ProgressLine(progress: model.progress, height: 3)
@@ -66,8 +78,8 @@ private struct ProgrammeCellContent: View {
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(fill)
+                .shadow(color: focused ? Color.black.opacity(0.35) : .clear, radius: 16, y: 6)
         )
-        .shadow(color: focused ? Color.black.opacity(0.35) : .clear, radius: 16, y: 6)
     }
 
     private var titleColor: Color {
@@ -106,7 +118,7 @@ final class ChannelHeaderView: UICollectionReusableView {
             .accessibilityLabel(name)
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.Palette.night.opacity(0.9))
+            .background(Theme.Palette.night.opacity(0.97))
         }
         .margins(.all, 0)
         .makeContentView()

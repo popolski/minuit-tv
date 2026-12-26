@@ -260,7 +260,7 @@ private struct DiagnosticsView: View {
         let stats = app.playback.statistics
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Diagnostics").font(Theme.Typeface.title(44)).foregroundStyle(Theme.Palette.textPrimary)
+                Text("Diagnostics").font(Theme.Typeface.display(52)).foregroundStyle(Theme.Palette.textPrimary)
                     .padding(.leading, 22).padding(.bottom, 10)
                 if let crash = CrashReporter.lastReport {
                     Text("Dernière fermeture inattendue").sectionHeader().padding(.leading, 22)

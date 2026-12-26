@@ -65,8 +65,9 @@ struct HomeView: View {
             }
             .scrollIndicators(.hidden)
             // Les images qui défilent passent sous le menu : la rangée part du bord de l'écran.
-            .padding(.leading, -Theme.Metrics.railWidth)
+            // Fondu avant le décalage : il se mesure depuis le bord de l'écran.
             .shelfFade()
+            .padding(.leading, -Theme.Metrics.railWidth)
         }
         .onDisappear { router.stage.leave(.home) }
     }

@@ -33,7 +33,8 @@ struct LiveScreen: View {
                     .frame(width: 850)
                     .focusSection()
                 Group {
-                    if let id = focusedChannel ?? app.preferences.lastChannel, let channel = app.library.channel(id) {
+                    // Avant tout déplacement : dernière chaîne regardée, sinon la première de la liste.
+                    if let id = focusedChannel ?? app.preferences.lastChannel ?? app.channels(in: context).first?.id, let channel = app.library.channel(id) {
                         ChannelDetailPanel(channel: channel, context: context)
                             .focusSection()
                     } else {

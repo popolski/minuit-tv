@@ -167,8 +167,9 @@ struct GlassRowButtonStyle: ButtonStyle {
                 .background(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .fill(isFocused ? Theme.Palette.focusFill : (isSelected ? Theme.Palette.glassSelected : Theme.Palette.glass))
+                        // Sur la forme seulement : posée sur l'ensemble, l'ombre salit aussi le texte.
+                        .shadow(color: isFocused ? Color.black.opacity(0.35) : .clear, radius: 18, y: 8)
                 )
-                .shadow(color: isFocused ? Color.black.opacity(0.35) : .clear, radius: 18, y: 8)
                 .scaleEffect(configuration.isPressed ? 0.98 : (isFocused ? 1.03 : 1))
                 .animation(Theme.Motion.quick, value: isFocused)
                 .animation(Theme.Motion.quick, value: configuration.isPressed)
@@ -205,8 +206,8 @@ struct PlainRowButtonStyle: ButtonStyle {
                 .background(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .fill(isFocused ? Theme.Palette.focusFill : (isSelected ? Theme.Palette.glass : Color.clear))
+                        .shadow(color: isFocused ? Color.black.opacity(0.4) : .clear, radius: 24, y: 10)
                 )
-                .shadow(color: isFocused ? Color.black.opacity(0.4) : .clear, radius: 24, y: 10)
                 .scaleEffect(configuration.isPressed ? 0.985 : 1)
                 .animation(Theme.Motion.quick, value: isFocused)
                 .animation(Theme.Motion.quick, value: configuration.isPressed)
@@ -275,7 +276,8 @@ extension View {
     }
 
     /// Rangées qui défilent sous l'affiche : fondu en haut et du côté du menu, au lieu
-    /// d'images coupées net.
+    /// d'images coupées net. À poser sur une vue large comme l'écran (1920 points) : le fondu
+    /// va de 111 à 146 points, le contenu commence à 168.
     func shelfFade() -> some View {
         mask(
             LinearGradient(stops: [.init(color: .clear, location: 0),

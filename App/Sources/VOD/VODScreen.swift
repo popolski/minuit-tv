@@ -112,8 +112,9 @@ struct VODScreen: View {
                             .id(id)
                     }
                 }
-                .padding(.leading, -Theme.Metrics.railWidth)
+                // Fondu avant le décalage : il se mesure depuis le bord de l'écran.
                 .shelfFade()
+                .padding(.leading, -Theme.Metrics.railWidth)
             }
         }
     }

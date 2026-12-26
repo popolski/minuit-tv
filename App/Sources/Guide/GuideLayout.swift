@@ -82,7 +82,8 @@ final class GuideLayout: UICollectionViewLayout {
                 }
             }
             let header = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.channelHeaderKind, with: IndexPath(item: 0, section: row))
-            header.frame = CGRect(x: offset.x, y: rowY(row), width: channelColumnWidth - 12, height: rowHeight)
+            // Interligne compris : aucune case n'apparaît entre deux en-têtes.
+            header.frame = CGRect(x: offset.x, y: rowY(row) - rowSpacing / 2, width: channelColumnWidth - 12, height: rowHeight + rowSpacing)
             header.zIndex = 20
             result.append(header)
         }
