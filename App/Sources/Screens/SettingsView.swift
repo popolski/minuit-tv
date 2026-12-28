@@ -65,6 +65,8 @@ struct SettingsView: View {
             }
             .scrollIndicators(.hidden)
             .frame(width: 1040)
+            // Sans coupe explicite, la liste se prolonge dans la marge du bas.
+            .clipped()
             .padding(.bottom, Theme.Metrics.safeVertical)
             // Le texte des lignes s'aligne sur le titre ; la surface sélectionnée déborde à gauche.
             .padding(.leading, -28)
@@ -453,9 +455,10 @@ private struct DiagnosticsList: View {
                         entry.message, monospaced: true)
                 }
             }
-            .padding(.bottom, Theme.Metrics.safeVertical)
         }
         .scrollIndicators(.hidden)
+        .clipped()
+        .padding(.bottom, Theme.Metrics.safeVertical)
         .padding(.horizontal, -28)
         .onAppear {
             entries = DiagnosticsLog.shared.snapshot()

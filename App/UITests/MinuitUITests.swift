@@ -169,6 +169,10 @@ final class MinuitUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
         XCTAssertEqual(focusedID(), "«Plus»", "Retour ferme le menu et rend le focus à « Plus »")
         press(.left, times: 3)
+        XCTAssertEqual(focusedID(), "«Audio et informations»")
+        // La vidéo de démonstration (19 s) reboucle pendant l'attente : la sélection ne doit pas bouger.
+        Thread.sleep(forTimeInterval: 20)
+        XCTAssertEqual(focusedID(), "«Audio et informations»", "un changement d'état du flux ne déplace pas la sélection")
         press(.select)
         Thread.sleep(forTimeInterval: 3)
         screenshot("14-lecteur-audio-informations")

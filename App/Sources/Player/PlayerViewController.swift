@@ -88,7 +88,13 @@ final class PlayerViewController: UIViewController {
         return false
     }
 
+    /// Dernier état appliqué : un simple changement d'état du flux (attente, reprise) ne doit pas
+    /// ramener la sélection au premier bouton.
+    private var appliedFocus: (panel: PlaybackController.Panel, needsFocus: Bool)?
+
     private func panelDidChange() {
+        if let appliedFocus, appliedFocus.panel == controller.panel, appliedFocus.needsFocus == overlayNeedsFocus { return }
+        appliedFocus = (controller.panel, overlayNeedsFocus)
         overlay.view.isUserInteractionEnabled = overlayNeedsFocus
         setNeedsFocusUpdate()
         updateFocusIfNeeded()

@@ -326,7 +326,8 @@ private struct ControlButtons: View {
             Button("Plus") { menuOpen = true }
                 .focused($focused, equals: .more)
         }
-        .buttonStyle(ActionButtonStyle(horizontalPadding: 24))
+        // Pendant que le menu « Plus » est ouvert, les boutons ne prennent plus le focus mais gardent leur aspect.
+        .buttonStyle(ActionButtonStyle(horizontalPadding: 24, dimsWhenDisabled: false))
         .disabled(menuOpen)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottomTrailing) {
