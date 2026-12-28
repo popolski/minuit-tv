@@ -1,5 +1,11 @@
 # État de validation
 
+## Première sur la branche premiere-codex
+
+Le tableau historique concerne la version de départ. Le premier paquet tvOS Codex (101) a compilé sur Codemagic. Les contrôles de navigation et leurs captures sont publiés séparément sur ci-screenshots-codex. La validation sur Apple TV reste à faire pour cette interface, en particulier le focus avec la télécommande, les longues listes et les contenus sans visuel.
+
+## Version de départ
+
 Légende : ✅ fait · ⏳ à faire · — sans objet
 
 | Fonctionnalité | 1. Implémentée | 2. Compilée | 3. Test automatisé | 4. Vérifiée sur Apple TV |

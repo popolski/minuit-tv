@@ -259,12 +259,12 @@ private struct VODGrid: View {
                     Text("\(cards.count) titre\(cards.count > 1 ? "s" : "")")
                         .font(Theme.Typeface.caption(21)).foregroundStyle(Theme.Palette.textTertiary)
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(PosterCard.size.width), spacing: 16), count: 7),
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: PosterCard.size.width, maximum: PosterCard.size.width), spacing: 16)],
                           alignment: .leading, spacing: 36) {
                     ForEach(cards) { VODPosterButton(card: $0, icon: kind.icon, browser: browser) }
                 }
             }
-            .padding(.leading, Theme.Metrics.contentLeading)
+            .padding(.horizontal, Theme.Metrics.safeHorizontal)
             .padding(.top, 6)
             .padding(.bottom, 80)
         }
