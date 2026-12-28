@@ -1,3 +1,5 @@
+> Référence actuelle : [Première et Le Seuil](PREMIERE.md). Les notes ci-dessous décrivent la version historique.
+
 # Direction artistique « Minuit »
 
 > **Version 3 (« Affiche »)**, choisie sur maquettes en décembre 2026 : l'image du programme

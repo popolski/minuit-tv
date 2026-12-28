@@ -15,8 +15,7 @@ final class VODBrowser {
     var focused: AppRouter.VODDetail?
 }
 
-/// Onglets « Films » et « Séries » : l'image du titre focalisé occupe l'écran, avec son
-/// résumé ; dessous, des rangées d'affiches (reprises, ajouts récents, catégories), ou la
+/// Catalogue par rangées ou par catégories.
 /// grille complète d'une catégorie choisie dans le menu. Un clic ouvre la fiche.
 struct VODScreen: View {
     enum Kind { case movies, series }
@@ -32,7 +31,7 @@ struct VODScreen: View {
     private var hideAdult: Bool { app.preferences.hideAdultContent }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
+        ZStack(alignment: .leading) {
             RailMenu(entries: entries, selected: browser.section, identifierPrefix: "vod-sidebar-", focused: $sidebarFocus) { section in
                 browser.section = section
             }
@@ -40,6 +39,10 @@ struct VODScreen: View {
             .onChange(of: sidebarFocus) { _, value in
                 if let value, value != browser.section { browser.section = value }
             }
+            .background(Theme.Palette.night)
+            .frame(width: sidebarFocus == nil ? 72 : Theme.Metrics.railWidth, alignment: .leading)
+            .clipped()
+            .mask { Rectangle().fill(sidebarFocus == nil ? Color.clear : Color.white) }
             .focusSection()
             .zIndex(2)
             content
@@ -47,6 +50,7 @@ struct VODScreen: View {
                 .onExitCommand { sidebarFocus = browser.section }
                 .focusSection()
         }
+        .padding(.bottom, 60)
         .onAppear {
             router.ambient = Theme.Palette.moon
             router.ambientImage = nil
@@ -98,11 +102,6 @@ struct VODScreen: View {
             .frame(maxWidth: .infinity).padding(.top, 240)
         case .ready:
             VStack(alignment: .leading, spacing: 0) {
-                VODHero(kind: kind, browser: browser)
-                    .padding(.leading, Theme.Metrics.contentLeading - Theme.Metrics.railWidth)
-                    .padding(.top, 46)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 436, alignment: .top)
                 Group {
                     switch browser.section {
                     case .home: VODShelves(kind: kind, categories: categories, browser: browser)
@@ -112,9 +111,6 @@ struct VODScreen: View {
                             .id(id)
                     }
                 }
-                // Fondu avant le décalage : il se mesure depuis le bord de l'écran.
-                .shelfFade()
-                .padding(.leading, -Theme.Metrics.railWidth)
             }
         }
     }
@@ -196,14 +192,14 @@ private struct VODShelves: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 48) {
+            LazyVStack(alignment: .leading, spacing: 18) {
                 VODResumeShelf(kind: kind, browser: browser)
                 VODShelf(kind: kind, category: nil, title: "Ajouts récents", browser: browser)
                 ForEach(categories) { category in
                     VODShelf(kind: kind, category: category.id, title: category.name, browser: browser)
                 }
             }
-            .padding(.top, 26)
+            .padding(.top, 6)
             .padding(.bottom, 80)
         }
         .scrollIndicators(.hidden)
@@ -223,7 +219,7 @@ private struct VODShelf: View {
         let cards = category == nil ? app.vod.recentCards(kind, limit: 60, hideAdult: hideAdult)
                                     : app.vod.cards(kind, category: category, limit: 60, hideAdult: hideAdult)
         if !cards.isEmpty {
-            ShelfRow(title: title, spacing: 42) {
+            ShelfRow(title: title, spacing: 16) {
                 ForEach(cards) { VODPosterButton(card: $0, icon: kind.icon, browser: browser) }
             }
         }
@@ -238,7 +234,7 @@ private struct VODResumeShelf: View {
     var body: some View {
         let entries = app.vod.progress.continueWatching(limit: 40).filter { ($0.kind == .movie) == (kind == .movies) }
         if !entries.isEmpty {
-            ShelfRow(title: "Reprendre la lecture", spacing: 42) {
+            ShelfRow(title: "Reprendre la lecture", spacing: 16) {
                 ForEach(entries) { entry in
                     VODPosterButton(card: VODCard(id: entry.key, title: entry.title, posterURL: entry.imageURL,
                                                   progress: entry.queued ? nil : entry.fraction, open: app.vod.detail(for: entry)),
@@ -267,104 +263,16 @@ private struct VODGrid: View {
                     Text("\(cards.count) titre\(cards.count > 1 ? "s" : "")")
                         .font(Theme.Typeface.caption(21)).foregroundStyle(Theme.Palette.textTertiary)
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(PosterCard.size.width), spacing: 32), count: 6),
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(PosterCard.size.width), spacing: 16), count: 7),
                           alignment: .leading, spacing: 36) {
                     ForEach(cards) { VODPosterButton(card: $0, icon: kind.icon, browser: browser) }
                 }
             }
             .padding(.leading, Theme.Metrics.contentLeading)
-            .padding(.top, 26)
+            .padding(.top, 6)
             .padding(.bottom, 80)
         }
         .scrollIndicators(.hidden)
-    }
-}
-
-// MARK: - Affiche
-
-private struct VODHero: View {
-    @Environment(AppModel.self) private var app
-    @Environment(AppRouter.self) private var router
-    let kind: VODScreen.Kind
-    let browser: VODBrowser
-    @State private var info: Info?
-
-    /// Informations de la fiche, chargées quand le focus s'arrête sur un titre.
-    private struct Info {
-        let id: String
-        let meta: String
-        let plot: String?
-    }
-
-    var body: some View {
-        if let detail = browser.focused ?? initial {
-            let loaded = info?.id == detail.key ? info : nil
-            HeroText(title: detail.title, meta: loaded?.meta ?? detail.meta, summary: loaded?.plot ?? detail.plot)
-                .task(id: detail.key) { await load(detail) }
-        }
-    }
-
-    /// Avant tout déplacement : la reprise la plus récente, sinon le dernier ajout.
-    private var initial: AppRouter.VODDetail? {
-        let vod = app.vod
-        if let entry = vod.progress.continueWatching(limit: 40).first(where: { ($0.kind == .movie) == (kind == .movies) }) {
-            return vod.detail(for: entry)
-        }
-        let hideAdult = app.preferences.hideAdultContent
-        switch kind {
-        case .movies:
-            return (vod.movies.recentlyAdded(limit: 1, hideAdult: hideAdult).first ?? vod.movies.all(hideAdult: hideAdult).first).map { .movie($0) }
-        case .series:
-            return (vod.series.recentlyAdded(limit: 1, hideAdult: hideAdult).first ?? vod.series.all(hideAdult: hideAdult).first).map { .series($0) }
-        }
-    }
-
-    private func load(_ detail: AppRouter.VODDetail) async {
-        // Défilement rapide : la fiche n'est demandée que pour le titre sur lequel on s'arrête.
-        try? await Task.sleep(nanoseconds: 300_000_000)
-        guard !Task.isCancelled else { return }
-        let stage = router.stage
-        let owner = kind.stageOwner
-        // Fournisseur lent : l'affiche d'abord, l'image large dès que la fiche arrive.
-        let fallback = Task {
-            try? await Task.sleep(nanoseconds: 700_000_000)
-            if !Task.isCancelled { stage.show(HeroStage.Scene(urls: detail.images), owner: owner) }
-        }
-        await withTaskCancellationHandler {
-            var images = detail.images
-            let loaded: Info?
-            switch detail {
-            case .movie(let movie):
-                let details = await app.vod.movieDetails(movie.id)
-                images = [details?.backdropURL, details?.posterURL].compactMap { $0 } + images
-                loaded = details.map {
-                    Info(id: detail.key,
-                         meta: VODFormat.meta(year: $0.year ?? movie.year, genre: $0.genre, duration: $0.durationSeconds, rating: $0.rating ?? movie.rating),
-                         plot: $0.plot)
-                }
-            case .series(let series):
-                // La liste des séries donne déjà image et résumé : la fiche (épisodes compris,
-                // parfois lourde) n'est demandée que s'il manque l'image.
-                if series.backdropURL == nil {
-                    let details = await app.vod.seriesDetails(series.id)
-                    images = [details?.backdropURL].compactMap { $0 } + images
-                    loaded = details.map {
-                        Info(id: detail.key,
-                             meta: VODFormat.meta(year: series.year ?? VODText.year(in: $0.releaseDate), genre: $0.genre ?? series.genre,
-                                                  duration: nil, rating: $0.rating ?? series.rating),
-                             plot: $0.plot ?? series.plot)
-                    }
-                } else {
-                    loaded = nil
-                }
-            }
-            fallback.cancel()
-            guard !Task.isCancelled else { return }
-            if let loaded { info = loaded }
-            stage.show(HeroStage.Scene(urls: images), owner: owner)
-        } onCancel: {
-            fallback.cancel()
-        }
     }
 }
 

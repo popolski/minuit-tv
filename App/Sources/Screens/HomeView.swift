@@ -13,6 +13,7 @@ final class HomeFocus {
     }
 
     var item: Item?
+    var context: ChannelListContext?
 }
 
 /// « À l'antenne » : l'image du programme focalisé occupe l'écran, avec son titre en grand ;
@@ -44,11 +45,11 @@ struct HomeView: View {
         let shelves = self.shelves
         let continuing = app.vod.progress.continueWatching(limit: 20)
         VStack(alignment: .leading, spacing: 0) {
-            HomeHero(focus: focus, fallback: shelves.first?.channels.first)
-                .padding(.leading, Theme.Metrics.contentLeading - Theme.Metrics.railWidth)
-                .padding(.top, 42)
+            HomeHero(focus: focus, fallback: shelves.first?.channels.first, context: selection.1)
+                .padding(.leading, 80)
+                .padding(.trailing, 80)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 510, alignment: .top)
+                .frame(height: 500, alignment: .top)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     ForEach(shelves) { shelf in
@@ -64,11 +65,8 @@ struct HomeView: View {
                 .padding(.bottom, 60)
             }
             .scrollIndicators(.hidden)
-            // Les images qui défilent passent sous le menu : la rangée part du bord de l'écran.
-            // Fondu avant le décalage : il se mesure depuis le bord de l'écran.
-            .shelfFade()
-            .padding(.leading, -Theme.Metrics.railWidth)
         }
+        .padding(.bottom, 60)
         .onDisappear { router.stage.leave(.home) }
     }
 
@@ -78,6 +76,7 @@ struct HomeView: View {
                 FocusReportingButton {
                     router.watch(channel.id, context: shelf.context, app: app)
                 } onFocus: {
+                    focus.context = shelf.context
                     focus.item = .channel(channel)
                 } label: {
                     OnAirCard(channel: channel)
@@ -141,64 +140,76 @@ struct HomeView: View {
 private struct HomeHero: View {
     let focus: HomeFocus
     let fallback: Channel?
+    let context: ChannelListContext
+    @Environment(AppRouter.self) private var router
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         switch focus.item ?? fallback.map({ HomeFocus.Item.channel($0) }) {
-        case .channel(let channel): ChannelHero(channel: channel)
-        case .entry(let entry): EntryHero(entry: entry)
+        case .channel(let channel):
+            ChannelHero(channel: channel, context: focus.context ?? context)
+        case .entry(let entry):
+            HStack(spacing: 40) {
+                VStack(alignment: .leading, spacing: 24) {
+                    EntryHero(entry: entry)
+                    watchButton { router.vodDetail = app.vod.detail(for: entry) }
+                }.frame(width: 650)
+                if let artwork = router.stage.artwork {
+                    HeroArtworkView(artwork: artwork)
+                } else {
+                    Theme.Palette.surface.overlay {
+                        Text(entry.title).font(Theme.Typeface.title()).padding()
+                    }
+                }
+            }
         case nil: Color.clear
         }
     }
+}
+
+private func watchButton(_ action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+        Label("Regarder", systemImage: "play.fill")
+            .font(Theme.Typeface.title(36)).primaryText()
+            .frame(height: 52)
+    }
+    .buttonStyle(GlassRowButtonStyle(cornerRadius: 20, horizontalPadding: 36, verticalPadding: 18))
+    .fixedSize()
 }
 
 private struct ChannelHero: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     let channel: Channel
+    let context: ChannelListContext
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            let now = context.date
-            let current = app.epg.nowNext(channel.id, at: now).now
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 20) {
-                    ChannelLogoView(channel: channel, size: CGSize(width: 118, height: 62))
-                    Text(app.displayName(channel)).font(Theme.Typeface.label(27)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                    LiveMark()
-                }
-                HeroTitle(text: current?.title ?? app.displayName(channel))
-                    .padding(.top, 24)
-                if let current {
-                    HStack(spacing: 20) {
-                        Text(current.start.clockText).foregroundStyle(Theme.Palette.textPrimary)
-                        ProgressLine(progress: current.progress(at: now), height: 5)
-                        Text(current.end.clockText).foregroundStyle(Theme.Palette.textSecondary)
+        TimelineView(.periodic(from: .now, by: 30)) { tick in
+            let current = app.epg.nowNext(channel.id, at: tick.date).now
+            HStack(spacing: 40) {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 18) {
+                        Text(app.displayName(channel)).font(Theme.Typeface.title(32)).lineLimit(1)
+                        LiveMark(size: 30)
                     }
-                    .font(Theme.Typeface.time(26))
-                    .frame(width: 640)
-                    .padding(.top, 22)
-                } else {
-                    Text("Programme non communiqué").font(Theme.Typeface.body(27)).foregroundStyle(Theme.Palette.textSecondary)
-                        .padding(.top, 20)
+                    HeroTitle(text: current?.title ?? app.displayName(channel), size: 96)
+                        .frame(maxHeight: 224, alignment: .leading)
+                    if let current {
+                        Text("\(current.start.clockText) – \(current.end.clockText)")
+                            .font(Theme.Typeface.time(30))
+                    } else {
+                        Text("Programme non communiqué").font(Theme.Typeface.body(26))
+                    }
+                    watchButton { router.watch(channel.id, context: context, app: app) }
+                        .padding(.top, 12)
                 }
-                if let summary = current?.summary {
-                    HeroSummary(text: summary).padding(.top, 18)
-                }
-            }
-            .task(id: HeroStage.Scene(urls: [current?.imageURL].compactMap { $0 }, logoURL: channel.logoURL)) {
-                let scene = HeroStage.Scene(urls: [current?.imageURL].compactMap { $0 }, logoURL: channel.logoURL)
-                router.stage.show(scene, owner: .home)
-                await updateGlow()
+                .foregroundStyle(Theme.Palette.textPrimary)
+                .frame(width: 490, alignment: .leading)
+                ArtworkView(channel: channel, programme: current, resolution: 1920)
+                    .id(channel.id)
             }
         }
-    }
-
-    private func updateGlow() async {
-        router.ambientImage = nil
-        guard let url = channel.logoURL else { router.ambient = Theme.Palette.moon; return }
-        let logo = await LogoCache.shared.logo(for: url)
-        guard !Task.isCancelled else { return }
-        router.ambient = logo?.tile.glow ?? Theme.Palette.moon
+        .onAppear { app.epg.ensureFresh([channel.id]) }
     }
 }
 
@@ -247,13 +258,13 @@ private struct EntryHero: View {
 struct ShelfRow<Content: View>: View {
     let title: String
     var hint: String?
-    var spacing: CGFloat = 38
+    var spacing: CGFloat = 16
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 20) {
-                Text(title).font(Theme.Typeface.label(27)).foregroundStyle(Theme.Palette.textPrimary.opacity(0.92))
+                Text(title).font(Theme.Typeface.display(42)).foregroundStyle(Theme.Palette.textPrimary.opacity(0.92))
                 if let hint {
                     Text(hint).font(Theme.Typeface.caption(21)).foregroundStyle(Theme.Palette.textTertiary)
                 }
@@ -265,7 +276,7 @@ struct ShelfRow<Content: View>: View {
                     .padding(.trailing, Theme.Metrics.safeHorizontal)
             }
             .scrollIndicators(.hidden)
-            .scrollClipDisabled()
+            .mask { Rectangle().padding(.horizontal, 80) }
         }
         .focusSection()
     }
@@ -301,14 +312,14 @@ private struct OnAirCard: View {
     let channel: Channel
     @State private var glow = Theme.Palette.moon
 
-    static let size = CGSize(width: 404, height: 222)
+    static let size = CGSize(width: 428, height: 207)
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let now = context.date
             let current = app.epg.nowNext(channel.id, at: now).now
             VStack(alignment: .leading, spacing: 0) {
-                ArtworkView(channel: channel, programme: current, cornerLogo: CGSize(width: 92, height: 50)) { glow = $0 }
+                ArtworkView(channel: channel, programme: current, cornerLogo: nil) { glow = $0 }
                     .frame(width: Self.size.width, height: Self.size.height)
                     .overlay(alignment: .bottom) {
                         if let current { EdgeProgress(progress: current.progress(at: now)) }
@@ -320,8 +331,8 @@ private struct OnAirCard: View {
                     Text(caption(current, now: now))
                         .font(Theme.Typeface.body(21)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
                 }
-                .padding(.top, 18)
-                .offset(y: isFocused ? 8 : 0)
+                .padding(.top, 8)
+
                 .animation(Theme.Motion.focus, value: isFocused)
             }
             .frame(width: Self.size.width, alignment: .leading)

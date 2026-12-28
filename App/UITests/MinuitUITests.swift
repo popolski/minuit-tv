@@ -81,7 +81,7 @@ final class MinuitUITests: XCTestCase {
         while !focusedID().hasPrefix("sidebar-") && n < 6 { press(.left); n += 1 }
         n = 0
         while focusedID() != "sidebar-Toutes les chaînes" && n < 8 {
-            press(focusedID() == "sidebar-À l'antenne" ? .down : .up)
+            press(.up)
             n += 1
         }
         screenshot("02a-menu-deplie")
@@ -199,7 +199,11 @@ final class MinuitUITests: XCTestCase {
     func testOnAirGrid() {
         launch(["-demoLastChannel"])
         waitForCatalog()
+        if focusedID() == "nav-live" { press(.left) }
+        XCTAssertEqual(focusedID(), "nav-home")
+        press(.select)
         press(.down)
+        if !focusedID().hasPrefix("onair-") { press(.down) }
         Thread.sleep(forTimeInterval: 2)
         log("focus au premier appui vers le bas : \(focusedID())")
         if focusedID().hasPrefix("sidebar-") { press(.right) }
@@ -215,7 +219,7 @@ final class MinuitUITests: XCTestCase {
         XCTAssertTrue(focusedID().hasPrefix("onair-"), "le focus doit rester dans la rangée")
         assertOnScreen(app.buttons["nav-live"], "navigation, rangée défilée")
         press(.menu)
-        XCTAssertTrue(focusedID().hasPrefix("sidebar-"), "Retour depuis l'accueil doit mener au menu")
+        XCTAssertEqual(focusedID(), "nav-home", "Retour depuis l'accueil doit mener au menu")
     }
 
     /// Guide : grille, fiche du programme focalisé.
@@ -335,7 +339,7 @@ final class MinuitUITests: XCTestCase {
         focusChannelList()
         press(.menu)
         assertRunning("Retour depuis la liste des chaînes")
-        XCTAssertTrue(focusedID().hasPrefix("sidebar-"), "Retour depuis la liste doit ramener aux catégories")
+        XCTAssertEqual(focusedID(), "nav-home", "Retour depuis la liste doit ramener aux catégories")
         press(.menu)
         assertRunning("Retour depuis les catégories")
         XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis les catégories doit ramener au menu")

@@ -1,10 +1,7 @@
 import SwiftUI
 import MinuitCore
 
-/// Surcouche du lecteur, style « verre » :
-/// - en haut à gauche : tuile du logo, chaîne, métadonnées ; en haut à droite : DIRECT et heure ;
-/// - en bas : programme, progression, suivant ; boutons ronds à droite (mode commandes) ;
-/// - panneaux latéraux translucides (chaînes, programmes) et menus flottants.
+/// Bandeau inférieur et commandes du lecteur.
 struct PlayerOverlayView: View {
     let app: AppModel
     @Bindable var controller: PlaybackController
@@ -153,8 +150,8 @@ private struct LiveChrome: View {
                 let watched = context.date.addingTimeInterval(-delay)
                 let (current, next) = app.epg.nowNext(channel.id, at: watched)
                 VStack(spacing: 0) {
+                    Spacer(minLength: 0)
                     top(channel: channel, current: current, now: context.date, delay: delay)
-                    Spacer()
                     bottom(current: current, next: next, now: watched, live: context.date)
                 }
                 .onAppear { app.epg.ensureFresh([channel.id]) }
@@ -200,9 +197,8 @@ private struct LiveChrome: View {
             }
         }
         .padding(.horizontal, Theme.Metrics.safeHorizontal)
-        .padding(.top, Theme.Metrics.safeVertical)
-        .padding(.bottom, 60)
-        .background(Theme.Palette.scrimTop)
+        .padding(.top, 20)
+        .background(Theme.Palette.night)
     }
 
     /// Rappel discret des gestes utiles dans l'état courant.
@@ -224,31 +220,31 @@ private struct LiveChrome: View {
     private func bottom(current: Programme?, next: Programme?, now: Date, live: Date) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             if let current {
-                Text(current.title).font(Theme.Typeface.hero(72)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
+                Text(current.title).font(Theme.Typeface.hero(60)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
                 HStack(alignment: .top, spacing: 18) {
-                    Text(current.start.clockText).font(Theme.Typeface.time(22))
+                    Text(current.start.clockText).font(Theme.Typeface.time(28))
                     LiveProgressBar(programme: current, watched: now, live: live)
-                    Text(current.end.clockText).font(Theme.Typeface.time(22))
+                    Text(current.end.clockText).font(Theme.Typeface.time(28))
                 }
                 .foregroundStyle(Theme.Palette.textSecondary)
             } else {
                 Text("Programme non communiqué").font(Theme.Typeface.programme(36)).foregroundStyle(Theme.Palette.textSecondary)
             }
-            HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 14) {
                 if let next {
                     Text("Ensuite à \(next.start.clockText) · \(next.title)")
                         .font(Theme.Typeface.body(24)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
                 }
-                Spacer()
                 if showsControls {
                     ControlButtons(app: app, controller: controller)
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Metrics.safeHorizontal)
         .padding(.bottom, Theme.Metrics.safeVertical)
-        .padding(.top, 120)
-        .background(Theme.Palette.scrimBottom)
+        .padding(.top, 12)
+        .background(Theme.Palette.night)
     }
 }
 
@@ -271,7 +267,7 @@ private struct LiveProgressBar: View {
                     if delayed {
                         Capsule().fill(Theme.Palette.ember.opacity(0.35)).frame(width: width * edge)
                     }
-                    Capsule().fill(Theme.Palette.ember).frame(width: width * position)
+                    Capsule().fill(Theme.Palette.textPrimary).frame(width: width * position)
                     if delayed {
                         Capsule().fill(Theme.Palette.ember).frame(width: 4, height: 18).offset(x: width * edge - 2)
                         Circle().fill(Theme.Palette.textPrimary).frame(width: 18, height: 18).offset(x: width * position - 9)
@@ -297,7 +293,7 @@ private struct LiveProgressBar: View {
     }
 }
 
-/// Boutons ronds du lecteur, avec libellé du bouton focalisé et menu « Plus ».
+/// Commandes avec libellés permanents et menu « Plus ».
 private struct ControlButtons: View {
     let app: AppModel
     let controller: PlaybackController
@@ -313,10 +309,7 @@ private struct ControlButtons: View {
                 MoreMenu(controller: controller) { menuOpen = false }
                     .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
             }
-            Text(label(for: focused))
-                .font(Theme.Typeface.caption(21)).foregroundStyle(Theme.Palette.textPrimary)
-                .opacity(focused == nil || menuOpen ? 0 : 1)
-            HStack(spacing: 22) {
+            HStack(spacing: 14) {
                 button(.channels, "list.bullet") { controller.panel = .channels }
                 button(.programmes, "calendar") { controller.panel = .programmes }
                 button(.audio, "waveform") { controller.panel = .tracks }
@@ -355,8 +348,11 @@ private struct ControlButtons: View {
     }
 
     private func button(_ item: Item, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol) }
-            .buttonStyle(RoundIconButtonStyle())
+        Button(action: action) {
+            Label(label(for: item), systemImage: symbol).font(Theme.Typeface.title(24)).primaryText()
+        }
+        .buttonStyle(GlassRowButtonStyle(cornerRadius: 18, horizontalPadding: 16, verticalPadding: 18))
+        .fixedSize()
             .focused($focused, equals: item)
     }
 }
@@ -379,7 +375,7 @@ private struct MoreMenu: View {
         }
         .padding(12)
         .frame(width: 560)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.ultraThinMaterial))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.Palette.surface))
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.Palette.night.opacity(0.55)))
         .onAppear { first = true }
     }
@@ -414,7 +410,7 @@ private struct GlassPanel<Content: View>: View {
                 .padding(.horizontal, 36)
                 .frame(width: width)
                 .frame(maxHeight: .infinity)
-                .background(.ultraThinMaterial)
+                .background(Theme.Palette.night)
                 .background(Theme.Palette.night.opacity(0.55))
             if edge == .leading { Spacer() }
         }
@@ -634,8 +630,8 @@ private struct TransportPanel: View {
                 }
                 .padding(.horizontal, Theme.Metrics.safeHorizontal)
                 .padding(.bottom, Theme.Metrics.safeVertical)
-                .padding(.top, 120)
-                .background(Theme.Palette.scrimBottom.ignoresSafeArea())
+                .padding(.top, 12)
+                .background(Theme.Palette.night.ignoresSafeArea())
             }
         }
         .ignoresSafeArea()
@@ -645,8 +641,12 @@ private struct TransportPanel: View {
     }
 
     private func round(_ id: Int, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol) }
-            .buttonStyle(RoundIconButtonStyle(diameter: 84))
+        let labels = ["Début", "−5 min", "−30 s", controller.isPaused ? "Lecture" : "Pause", "+30 s", "+5 min"]
+        return Button(action: action) {
+            Label(labels[id], systemImage: symbol).font(Theme.Typeface.label(24)).primaryText()
+        }
+        .buttonStyle(GlassRowButtonStyle(cornerRadius: 18, horizontalPadding: 18, verticalPadding: 16))
+        .fixedSize()
             .focused($focus, equals: id)
     }
 
@@ -776,7 +776,7 @@ private struct TracksPanel: View {
                 }
                 .padding(18)
                 .frame(width: 720)
-                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.ultraThinMaterial))
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.Palette.surface))
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.Palette.night.opacity(0.55)))
             }
         }

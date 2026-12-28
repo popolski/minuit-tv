@@ -19,11 +19,14 @@ final class GuideLayout: UICollectionViewLayout {
 
     weak var dataSource: GuideLayoutDataSource?
 
-    let rowHeight: CGFloat = 92
+    var rowHeight: CGFloat {
+        guard let height = collectionView?.bounds.height, height > 0 else { return 80 }
+        return max(52, floor((height - timeHeaderHeight - 7 * rowSpacing) / 8))
+    }
     let rowSpacing: CGFloat = 8
     let channelColumnWidth: CGFloat = 210
     let timeHeaderHeight: CGFloat = 64
-    let itemGap: CGFloat = 6
+    let itemGap: CGFloat = 8
 
     private var cachedSpans: [Int: [(x: Double, width: Double)]] = [:]
 
@@ -94,7 +97,7 @@ final class GuideLayout: UICollectionViewLayout {
 
         let nowX = x(for: Date())
         let now = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.nowLineKind, with: IndexPath(item: 0, section: 0))
-        now.frame = CGRect(x: nowX - 2, y: offset.y + timeHeaderHeight - 10, width: 4, height: collectionView.bounds.height)
+        now.frame = CGRect(x: nowX - 11, y: offset.y + timeHeaderHeight - 16, width: 22, height: 14)
         now.zIndex = 25
         now.isHidden = nowX < offset.x + channelColumnWidth
         result.append(now)

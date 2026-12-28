@@ -24,7 +24,7 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     private var observing = true
 
     static let windowHours: Double = 12
-    static let pointsPerMinute: Double = 9
+    static let pointsPerMinute: Double = 12.8
 
     init(app: AppModel, onSelect: @escaping (Programme?, Channel) -> Void) {
         self.app = app
@@ -327,6 +327,8 @@ struct GuideScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             // Une seule ligne de commandes : groupes de chaînes à gauche, heures à droite.
             HStack(spacing: 18) {
+                Text("Guide des programmes").font(Theme.Typeface.display(38))
+                    .foregroundStyle(Theme.Palette.textPrimary).fixedSize()
                 GuideGroupBar(app: app, selected: context) { group in
                     router.guideContext = group
                     focus = nil
@@ -355,11 +357,11 @@ struct GuideScreen: View {
                     selected = (programme, channel)
                     showDetail = true
                 }
-                .padding(.leading, 62)
+                .padding(.horizontal, 80)
                 .focusSection()
             }
         }
-        .padding(.top, 24)
+        .padding(.top, 4).padding(.bottom, 60)
         .onExitCommand { backToTopBar() }
         // Aperçu : démarre quand le focus reste une seconde sur une chaîne du guide.
         .task(id: focus?.channel.id) {
@@ -401,16 +403,16 @@ private struct GuideFocusHeader: View {
     let channel: Channel?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 30) {
+        HStack(alignment: .center, spacing: 18) {
             if let channel {
                 if app.settings.guidePreview {
                     // Aperçu muet de la chaîne (même lecteur que l'écran Direct : un clic sur le
                     // programme en cours passe en plein écran sans recharger).
-                    PreviewBox(channel: channel, programme: programme, size: CGSize(width: 302, height: 170), cornerRadius: 20)
+                    PreviewBox(channel: channel, programme: programme, size: CGSize(width: 156, height: 88), cornerRadius: 0)
                 } else {
-                    ChannelLogoView(channel: channel, size: CGSize(width: 220, height: 124))
+                    EmptyView()
                 }
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
                     if let programme {
                         let now = Date()
                         HStack(spacing: 14) {
@@ -418,12 +420,16 @@ private struct GuideFocusHeader: View {
                             Text("\(app.displayName(channel)) · \(DayLabel.label(for: programme.start, relativeTo: now, timeZone: .current)) · \(programme.start.clockText) – \(programme.end.clockText)")
                                 .font(Theme.Typeface.time(22)).foregroundStyle(Theme.Palette.textSecondary)
                         }
-                        Text(programme.title).font(Theme.Typeface.hero(52)).minimumScaleFactor(0.7).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                        Text(programme.summary ?? " ").font(Theme.Typeface.body(22)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(2)
+                        Text(programme.title).font(Theme.Typeface.title(30)).minimumScaleFactor(0.8).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
+
                     } else {
                         Text(app.displayName(channel)).font(Theme.Typeface.label(30)).foregroundStyle(Theme.Palette.textPrimary)
                         Text("Programme non communiqué").font(Theme.Typeface.programme(36)).foregroundStyle(Theme.Palette.textTertiary)
                     }
+                }
+                if let summary = programme?.summary {
+                    Text(summary).font(Theme.Typeface.body(24)).lineLimit(2)
+                        .foregroundStyle(Theme.Palette.textSecondary).frame(maxWidth: 680, alignment: .leading)
                 }
                 Spacer(minLength: 0)
             } else {
@@ -432,7 +438,7 @@ private struct GuideFocusHeader: View {
                 Spacer(minLength: 0)
             }
         }
-        .frame(height: 170, alignment: .top)
+        .frame(height: app.settings.guidePreview ? 88 : 76)
         .animation(Theme.Motion.standard, value: programme?.id)
     }
 
@@ -465,7 +471,7 @@ private struct GuideGroupBar: View {
                 .padding(.vertical, 12)
                 .padding(.horizontal, 4)
             }
-            .scrollClipDisabled()
+            .clipped()
             // Hauteur fixe : une rangée paresseuse prendrait sinon la moitié de l'écran à la grille.
             .frame(height: 72)
             .onAppear { proxy.scrollTo(selected, anchor: .center) }

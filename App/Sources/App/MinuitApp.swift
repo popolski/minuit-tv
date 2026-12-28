@@ -20,6 +20,9 @@ struct MinuitApp: App {
                 .preferredColorScheme(.dark)
                 .task {
                     await app.start()
+                    if !app.preferences.favorites.isEmpty || !app.preferences.recents.isEmpty {
+                        router.selectedTab = .home
+                    }
                     if case .ready = app.phase, let channel = app.resumeChannel {
                         router.watch(channel.id, context: app.preferences.lastCategory.map { .category($0) } ?? .all, app: app)
                     }
@@ -61,11 +64,10 @@ final class AppRouter {
     var guideContext: ChannelListContext?
 
     enum LiveSection: Hashable {
-        case onAir
         case list(ChannelListContext)
     }
 
-    enum Tab: Hashable { case search, live, guide, movies, series, settings }
+    enum Tab: Hashable { case home, search, live, guide, movies, series, settings }
 
     /// Fiche de film ou de série affichée par-dessus les onglets.
     enum VODDetail: Equatable {

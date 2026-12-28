@@ -82,7 +82,7 @@ struct PosterCard: View {
 
     @State private var image: UIImage?
 
-    static let size = CGSize(width: 252, height: 360)
+    static let size = CGSize(width: 237, height: 354)
     private static let maxPixel: CGFloat = 540
 
     var body: some View {
@@ -93,13 +93,10 @@ struct PosterCard: View {
                         .frame(width: Self.size.width, height: Self.size.height)
                         .clipped()
                 } else {
-                    LinearGradient(colors: [Theme.Palette.surfaceFocused, Theme.Palette.nightRaised, Theme.Palette.night],
-                                   startPoint: .topTrailing, endPoint: .bottomLeading)
-                    Image(systemName: icon).font(.system(size: 40, weight: .light)).foregroundStyle(Theme.Palette.textTertiary.opacity(0.6))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(20)
+                    Theme.Palette.station(title)
                     Text(title).font(Theme.Typeface.programme(33)).foregroundStyle(Theme.Palette.textPrimary)
-                        .lineLimit(4).minimumScaleFactor(0.7)
+                        .lineLimit(4).minimumScaleFactor(0.75)
+                        .opacity(isFocused ? 0 : 1)
                         .padding(18)
                         .padding(.bottom, 6)
                 }
@@ -114,10 +111,17 @@ struct PosterCard: View {
                         .foregroundStyle(.white, Theme.Palette.moon).padding(12)
                 }
             }
-            .artworkFocus(cornerRadius: 18)
+            .overlay(alignment: .bottom) {
+                if isFocused && !showsTitle {
+                    Text(title).font(Theme.Typeface.title(28)).foregroundStyle(.white)
+                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.86)
+                        .padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 64)
+                        .background(Theme.Palette.focusFill)
+                }
+            }
+            .artworkFocus(cornerRadius: 0)
             if showsTitle {
                 Text(title).font(Theme.Typeface.label(21)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                    .offset(y: isFocused ? 8 : 0)
                     .animation(Theme.Motion.focus, value: isFocused)
             }
         }
@@ -143,14 +147,10 @@ struct ContinueCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
-                RemoteImage(url: entry.imageURL, placeholderIcon: "")
-                    .frame(width: Self.size.width, height: Self.size.height)
-                    .blur(radius: 26)
-                    .overlay(Theme.Palette.night.opacity(0.35))
+                Theme.Palette.station(entry.title)
                 RemoteImage(url: entry.imageURL, placeholderIcon: entry.kind == .movie ? "film" : "tv")
                     .frame(width: 148, height: Self.size.height)
                     .clipped()
-                    .shadow(color: .black.opacity(0.4), radius: 18)
             }
             .frame(width: Self.size.width, height: Self.size.height)
             .clipped()
@@ -163,7 +163,6 @@ struct ContinueCard: View {
                 Text(caption).font(Theme.Typeface.body(21)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
             }
             .padding(.top, 18)
-            .offset(y: isFocused ? 8 : 0)
             .animation(Theme.Motion.focus, value: isFocused)
         }
         .frame(width: Self.size.width, alignment: .leading)

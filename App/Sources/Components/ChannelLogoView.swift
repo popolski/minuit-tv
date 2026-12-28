@@ -113,8 +113,8 @@ extension LogoTile.Style {
     var background: Color {
         switch self {
         case .solid(let c): return Color(red: c.r, green: c.g, blue: c.b)
-        case .dark: return Color(red: 0.11, green: 0.15, blue: 0.25)
-        case .light: return Color(red: 0.96, green: 0.97, blue: 0.99)
+        case .dark: return Theme.Palette.surface
+        case .light: return Theme.Palette.textPrimary
         }
     }
 
@@ -144,31 +144,41 @@ struct ChannelLogoView: View {
                 .fill(!showsTile ? Color.clear : logo?.tile.background ?? (onPill ? Theme.Palette.onFocus.opacity(0.08) : Color.white.opacity(0.1)))
             if let logo {
                 Image(uiImage: logo.image)
+                    .renderingMode(usesInk ? .template : .original)
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
+                    .foregroundStyle(onPill ? Color.white : Theme.Palette.textPrimary)
                     .padding(.horizontal, size.width * 0.12)
                     .padding(.vertical, size.height * 0.14)
             } else {
-                Text(initials)
-                    .font(.system(size: size.height * 0.34, weight: .bold))
+                Text(showsTile ? initials : ChannelNameCleaner.clean(channel.name))
+                    .font(Theme.Typeface.title(max(24, size.height * 0.34)))
                     .foregroundStyle(onPill ? Theme.Palette.onFocusSecondary : Theme.Palette.textSecondary)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
+                    .minimumScaleFactor(size.height > 100 ? 0.55 : 1)
+                    .lineLimit(2).multilineTextAlignment(.center)
                     .padding(6)
             }
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: size.height * 0.2, style: .continuous))
         .task(id: channel.logoURL) {
+            logo = nil
             guard let url = channel.logoURL else { logo = nil; return }
             if let cached = LogoCache.shared.cached(url) { logo = cached; onLoaded?(cached); return }
             if let loaded = await LogoCache.shared.logo(for: url) {
+                guard !Task.isCancelled else { return }
                 logo = loaded
                 onLoaded?(loaded)
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private var usesInk: Bool {
+        guard !showsTile, let logo else { return false }
+        if case .solid = logo.tile { return false }
+        return true
     }
 
     private var initials: String {

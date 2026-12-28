@@ -68,32 +68,16 @@ private struct ProgrammeCellContent: View {
     let hiddenWidth: CGFloat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                if model.isNow { Circle().fill(Theme.Palette.ember).frame(width: 9, height: 9) }
-                Text(model.timeText).font(Theme.Typeface.time(19))
-                    .foregroundStyle(focused ? Theme.Palette.onFocusSecondary : Theme.Palette.textSecondary)
-            }
+        Text(model.title)
+            .font(focused ? Theme.Typeface.title(29) : Theme.Typeface.programme(28))
+            .foregroundStyle(titleColor)
+            .lineLimit(1)
             .padding(.leading, hiddenWidth)
-            Text(model.title)
-                .font(model.isGap ? Theme.Typeface.body(22) : Theme.Typeface.programme(24))
-                .foregroundStyle(titleColor)
-                .lineLimit(2)
-                .padding(.leading, hiddenWidth)
-            Spacer(minLength: 0)
-            if model.isNow {
-                ProgressLine(progress: model.progress, height: 3)
-                    .environment(\.onFocusPill, focused)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(fill)
-                .shadow(color: focused ? Color.black.opacity(0.35) : .clear, radius: 16, y: 6)
-        )
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(fill))
+            .clipped()
+            .accessibilityLabel(model.title + ", " + model.timeText)
     }
 
     private var titleColor: Color {
@@ -104,8 +88,7 @@ private struct ProgrammeCellContent: View {
 
     private var fill: Color {
         if focused { return Theme.Palette.focusFill }
-        if model.isNow { return Color.white.opacity(0.14) }
-        return Color.white.opacity(model.isGap || model.isPast ? 0.025 : 0.055)
+        return Theme.Palette.surface.opacity(model.isGap || model.isPast ? 0.62 : 1)
     }
 }
 
@@ -126,7 +109,7 @@ final class ChannelHeaderView: UICollectionReusableView {
                     if isFavorite { Image(systemName: "star.fill").font(.system(size: 14)).foregroundStyle(Theme.Palette.moon) }
                 }
                 .frame(width: 40)
-                ChannelLogoView(channel: channel, size: CGSize(width: 128, height: 72))
+                ChannelLogoView(channel: channel, size: CGSize(width: 128, height: 56), showsTile: false)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(name)
@@ -182,7 +165,7 @@ final class TimeHeaderView: UICollectionReusableView {
                 label = labels[index]
             } else {
                 label = UILabel()
-                label.font = .monospacedDigitSystemFont(ofSize: 22, weight: .medium)
+                label.font = UIFont(name: "Manrope-SemiBold", size: 28)
                 label.textColor = UIColor(Theme.Palette.textSecondary)
                 addSubview(label)
                 labels.append(label)
@@ -190,25 +173,32 @@ final class TimeHeaderView: UICollectionReusableView {
             label.isHidden = false
             label.text = tick.label
             label.sizeToFit()
-            label.frame.origin = CGPoint(x: x + 6, y: (bounds.height - label.bounds.height) / 2)
+            label.frame.origin = CGPoint(x: x + 6, y: 4)
             index += 1
         }
         for extra in labels.dropFirst(index) { extra.isHidden = true }
     }
 }
 
-/// Ligne « maintenant », couleur braise.
+/// Le triangle reste dans la règle, sans traverser les titres.
 final class NowLineView: UICollectionReusableView {
     static let reuseIdentifier = "nowLine"
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = UIColor(Theme.Palette.ember)
-        layer.cornerRadius = 2
-        layer.shadowColor = UIColor(Theme.Palette.ember).cgColor
-        layer.shadowRadius = 8
-        layer.shadowOpacity = 0.7
+        backgroundColor = .clear
+        isOpaque = false
         isUserInteractionEnabled = false
+    }
+
+    override func draw(_ rect: CGRect) {
+        let marker = UIBezierPath()
+        marker.move(to: .zero)
+        marker.addLine(to: CGPoint(x: bounds.width, y: 0))
+        marker.addLine(to: CGPoint(x: bounds.midX, y: bounds.height))
+        marker.close()
+        UIColor(Theme.Palette.textPrimary).setFill()
+        marker.fill()
     }
 
     required init?(coder: NSCoder) { fatalError() }

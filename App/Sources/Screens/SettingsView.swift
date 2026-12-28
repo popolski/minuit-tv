@@ -5,25 +5,27 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.backToTopBar) private var backToTopBar
 
+    @FocusState private var selection: String?
+
+    private var hint: String {
+        switch selection {
+        case "Lecture": return "Préférences du lecteur vidéo."
+        case "Catégories": return "Choix des catégories visibles dans les listes."
+        case "Guide TV": return "Programmes et aperçu du direct."
+        case "Replay": return "Lecture des programmes déjà diffusés."
+        case "Réseau et sécurité": return "Paramètres de connexion au serveur."
+        case "Diagnostics": return "Informations techniques pour le dépannage."
+        case "À propos": return "Minuit · " + buildLabel
+        default: return "Informations sur le compte et le serveur."
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            HStack(alignment: .top, spacing: 60) {
-                // Identité, à gauche.
-                VStack(spacing: 22) {
-                    Spacer()
-                    MinuitMark(size: 120)
-                    Text("Minuit").font(Theme.Typeface.display(110)).foregroundStyle(Theme.Palette.textPrimary)
-                    Text("La télévision en direct, sans détour.")
-                        .font(Theme.Typeface.caption(22)).foregroundStyle(Theme.Palette.textSecondary)
-                        .padding(.horizontal, 22).padding(.vertical, 8)
-                        .background(Capsule().fill(Theme.Palette.glass))
-                    Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"))")
-                        .font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textTertiary)
-                    Spacer()
-                }
-                .frame(width: 700)
-
-                // Réglages groupés, à droite.
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Réglages").font(Theme.Typeface.display(68))
+                    .foregroundStyle(Theme.Palette.textPrimary)
+                HStack(alignment: .top, spacing: 40) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         group("Compte") {
@@ -45,8 +47,20 @@ struct SettingsView: View {
                     .padding(.horizontal, 12)
                 }
                 .focusSection()
+                .frame(width: 1020)
+                Theme.Palette.stroke.frame(width: 2)
+                VStack(alignment: .leading, spacing: 28) {
+                    MinuitMark(size: 120)
+                    Text(selection ?? "Compte et serveur").font(Theme.Typeface.display(50))
+                    Text(hint).font(Theme.Typeface.body(32)).foregroundStyle(Theme.Palette.textSecondary)
+                    Text(buildLabel).font(Theme.Typeface.caption()).foregroundStyle(Theme.Palette.textTertiary)
+                }
+                .foregroundStyle(Theme.Palette.textPrimary)
+                .padding(.top, 72)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            .padding(.horizontal, Theme.Metrics.safeHorizontal)
+            .padding(.top, 16).padding(.bottom, 60)
             .onExitCommand { backToTopBar() }
         }
     }
@@ -62,13 +76,15 @@ struct SettingsView: View {
         NavigationLink(destination: destination) {
             HStack(spacing: 18) {
                 Image(systemName: icon).font(.system(size: 24, weight: .semibold)).frame(width: 34).secondaryText()
-                Text(title).font(Theme.Typeface.label(26)).primaryText()
+                Text(title).font(Theme.Typeface.label(32)).primaryText()
                 Spacer()
                 if let detail { Text(detail).font(Theme.Typeface.caption(21)).tertiaryText().lineLimit(1) }
                 Image(systemName: "chevron.right").font(.system(size: 20, weight: .bold)).tertiaryText()
             }
         }
         .buttonStyle(PlainRowButtonStyle(horizontalPadding: 24, verticalPadding: 18))
+        .focused($selection, equals: title)
+        .overlay(alignment: .bottom) { Theme.Palette.stroke.frame(height: 1) }
     }
 }
 

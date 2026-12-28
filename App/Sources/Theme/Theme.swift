@@ -1,66 +1,63 @@
 import SwiftUI
 
-/// Direction artistique « Minuit », version « Affiche » (voir docs/DESIGN.md) :
-/// - l'image du programme ou du film focalisé occupe l'écran et se fond dans la nuit ;
-/// - grands titres en caractères à empattements, textes posés directement sur le fond ;
-/// - focus : les images grandissent, cerclées de clair, avec un halo de couleur ;
-///   les lignes et boutons s'inversent (pastille claire à texte nuit) ;
-/// - braise pour le direct, lune pour les accents, violet pour le replay.
+/// Première — unités du canevas tvOS 1920 × 1080.
 enum Theme {
     enum Palette {
-        static let night = Color(red: 0.027, green: 0.043, blue: 0.086)          // #070B16
-        static let nightRaised = Color(red: 0.063, green: 0.102, blue: 0.200)    // #101A33
-        static let surface = Color(red: 0.067, green: 0.110, blue: 0.200)        // #111C33
-        static let surfaceFocused = Color(red: 0.094, green: 0.149, blue: 0.290) // #18264A
-        static let stroke = Color.white.opacity(0.08)
+        static func rgb(_ value: Int) -> Color {
+            Color(red: Double(value >> 16) / 255, green: Double((value >> 8) & 255) / 255,
+                  blue: Double(value & 255) / 255)
+        }
+        static let night = rgb(0x0E090A)
+        static let surface = rgb(0x302A28)
+        static let nightRaised = surface
+        static let surfaceFocused = rgb(0x453A35)
+        static let stroke = rgb(0x514842)
+        static let glass = surface
+        static let glassSelected = surfaceFocused
+        static let focusFill = rgb(0xFF3915)
+        static let onFocus = Color.white
+        static let onFocusSecondary = Color.white
+        static let textPrimary = rgb(0xFFF3DE)
+        static let textSecondary = rgb(0xCBBFB2)
+        static let textTertiary = textSecondary
+        static let moon = textPrimary
+        static let ember = focusFill
+        static let archive = rgb(0x985140)
+        static let danger = rgb(0xFF8067)
+        static let backdrop = night
+        static let scrimBottom = LinearGradient(colors: [.clear, night], startPoint: .top, endPoint: .bottom)
+        static let scrimTop = LinearGradient(colors: [night, .clear], startPoint: .top, endPoint: .bottom)
+        static let scrimLeading = LinearGradient(colors: [night, .clear], startPoint: .leading, endPoint: .trailing)
 
-        /// Verre : rangées et panneaux au repos.
-        static let glass = Color.white.opacity(0.085)
-        /// Verre plus marqué : élément sélectionné mais non focalisé.
-        static let glassSelected = Color.white.opacity(0.18)
-        /// Pastille de focus (focus inversé).
-        static let focusFill = Color(red: 0.945, green: 0.957, blue: 0.984)      // #F1F4FB
-        /// Texte sur la pastille de focus.
-        static let onFocus = Color(red: 0.047, green: 0.071, blue: 0.137)        // #0C1223
-        static let onFocusSecondary = Color(red: 0.047, green: 0.071, blue: 0.137).opacity(0.62)
-
-        static let textPrimary = Color(red: 0.933, green: 0.949, blue: 0.980)    // #EEF2FA
-        static let textSecondary = Color(red: 0.690, green: 0.737, blue: 0.835)  // #B0BCD5
-        static let textTertiary = Color(red: 0.471, green: 0.529, blue: 0.651)   // #7887A6
-
-        static let moon = Color(red: 0.561, green: 0.722, blue: 1.0)             // #8FB8FF
-        static let ember = Color(red: 1.0, green: 0.420, blue: 0.333)            // #FF6B55
-        static let archive = Color(red: 0.706, green: 0.612, blue: 1.0)          // #B49CFF
-        static let danger = Color(red: 1.0, green: 0.431, blue: 0.431)
-
-        static let backdrop = LinearGradient(colors: [Color(red: 0.047, green: 0.078, blue: 0.180), night],
-                                             startPoint: .topTrailing, endPoint: .bottomLeading)
-        static let scrimBottom = LinearGradient(colors: [night.opacity(0), night.opacity(0.92)], startPoint: .top, endPoint: .bottom)
-        static let scrimTop = LinearGradient(colors: [night.opacity(0.85), night.opacity(0)], startPoint: .top, endPoint: .bottom)
-        static let scrimLeading = LinearGradient(colors: [night.opacity(0.96), night.opacity(0.0)], startPoint: .leading, endPoint: .trailing)
+        static func station(_ name: String) -> Color {
+            let hues = [0x620010, 0x215548, 0xAB3D22, 0x592938, 0x525C1B, 0x6C4331]
+            let index = name.utf8.reduce(0) { ($0 * 31 + Int($1)) % hues.count }
+            return rgb(hues[index])
+        }
     }
 
     enum Typeface {
-        /// Très grand titre d'affiche : interligne serré, sur deux lignes au plus.
-        static func hero(_ size: CGFloat = 96) -> Font { .system(size: size, weight: .medium, design: .serif).leading(.tight) }
-        static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .medium, design: .serif) }
-        static func title(_ size: CGFloat = 38) -> Font { .system(size: size, weight: .semibold) }
-        static func programme(_ size: CGFloat = 30) -> Font { .system(size: size, weight: .medium, design: .serif) }
-        static func body(_ size: CGFloat = 28) -> Font { .system(size: size, weight: .regular) }
-        static func label(_ size: CGFloat = 26) -> Font { .system(size: size, weight: .semibold) }
-        static func caption(_ size: CGFloat = 21) -> Font { .system(size: size, weight: .medium) }
-        static func section(_ size: CGFloat = 20) -> Font { .system(size: size, weight: .semibold) }
-        static func time(_ size: CGFloat = 24) -> Font { .system(size: size, weight: .medium).monospacedDigit() }
+        private static func face(_ weight: String, _ size: CGFloat) -> Font {
+            .custom("Manrope-" + weight, fixedSize: max(24, size))
+        }
+        static func hero(_ size: CGFloat = 104) -> Font { face("ExtraBold", size).leading(.tight) }
+        static func display(_ size: CGFloat) -> Font { face("ExtraBold", size) }
+        static func title(_ size: CGFloat = 38) -> Font { face("Bold", size) }
+        static func programme(_ size: CGFloat = 32) -> Font { face("SemiBold", size) }
+        static func body(_ size: CGFloat = 32) -> Font { face("Medium", size) }
+        static func label(_ size: CGFloat = 32) -> Font { face("SemiBold", size) }
+        static func caption(_ size: CGFloat = 24) -> Font { face("Medium", size) }
+        static func section(_ size: CGFloat = 32) -> Font { face("ExtraBold", size) }
+        static func time(_ size: CGFloat = 28) -> Font { face("Medium", size).monospacedDigit() }
     }
 
     enum Metrics {
         static let safeHorizontal: CGFloat = 80
-        /// Colonne du menu à icônes, à gauche ; le contenu commence à `contentLeading`.
-        static let railWidth: CGFloat = 140
-        static let contentLeading: CGFloat = 168
-        static let safeVertical: CGFloat = 50
+        static let railWidth: CGFloat = 414
+        static let contentLeading: CGFloat = 80
+        static let safeVertical: CGFloat = 60
         static let corner: CGFloat = 18
-        static let cornerSmall: CGFloat = 14
+        static let cornerSmall: CGFloat = 16
         static let logoSize = CGSize(width: 120, height: 72)
         static let rowLogo = CGSize(width: 150, height: 84)
     }
@@ -96,14 +93,12 @@ private struct OnFocusKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Vrai à l'intérieur d'un élément focalisé à fond clair : les textes passent en nuit.
     var onFocusPill: Bool {
         get { self[OnFocusKey.self] }
         set { self[OnFocusKey.self] = newValue }
     }
 }
 
-/// Couleurs de texte qui s'adaptent au focus inversé.
 private struct AdaptiveText: ViewModifier {
     enum Level { case primary, secondary, tertiary }
     let level: Level
@@ -129,16 +124,12 @@ extension View {
     func secondaryText() -> some View { modifier(AdaptiveText(level: .secondary)) }
     func tertiaryText() -> some View { modifier(AdaptiveText(level: .tertiary)) }
 
-    /// Titre de section en petites capitales espacées (« CATÉGORIES »).
     func sectionHeader() -> some View {
         self.font(Theme.Typeface.section())
-            .textCase(.uppercase)
-            .tracking(1.6)
             .foregroundStyle(Theme.Palette.textTertiary)
     }
 }
 
-/// Rangée de verre : translucide au repos, pastille claire au focus.
 struct GlassRowButtonStyle: ButtonStyle {
     var isSelected = false
     var cornerRadius: CGFloat = Theme.Metrics.cornerSmall
@@ -165,22 +156,18 @@ struct GlassRowButtonStyle: ButtonStyle {
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    RoundedRectangle(cornerRadius: min(cornerRadius, 20), style: .continuous)
                         .fill(isFocused ? Theme.Palette.focusFill : (isSelected ? Theme.Palette.glassSelected : Theme.Palette.glass))
-                        // Sur la forme seulement : posée sur l'ensemble, l'ombre salit aussi le texte.
-                        .shadow(color: isFocused ? Color.black.opacity(0.35) : .clear, radius: 18, y: 8)
                 )
-                .scaleEffect(configuration.isPressed ? 0.98 : (isFocused ? 1.03 : 1))
                 .animation(Theme.Motion.quick, value: isFocused)
                 .animation(Theme.Motion.quick, value: configuration.isPressed)
         }
     }
 }
 
-/// Ligne sans cadre : rien au repos, pastille claire au focus (chaînes, épisodes, réglages).
 struct PlainRowButtonStyle: ButtonStyle {
     var isSelected = false
-    var cornerRadius: CGFloat = 24
+    var cornerRadius: CGFloat = 16
     var horizontalPadding: CGFloat = 18
     var verticalPadding: CGFloat = 14
 
@@ -204,11 +191,9 @@ struct PlainRowButtonStyle: ButtonStyle {
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    RoundedRectangle(cornerRadius: min(cornerRadius, 20), style: .continuous)
                         .fill(isFocused ? Theme.Palette.focusFill : (isSelected ? Theme.Palette.glass : Color.clear))
-                        .shadow(color: isFocused ? Color.black.opacity(0.4) : .clear, radius: 24, y: 10)
                 )
-                .scaleEffect(configuration.isPressed ? 0.985 : 1)
                 .animation(Theme.Motion.quick, value: isFocused)
                 .animation(Theme.Motion.quick, value: configuration.isPressed)
         }
@@ -222,8 +207,6 @@ private struct CardFocusKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Vrai dans une carte dont le bouton est focalisé : l'image grandit et se cercle de clair,
-    /// les textes posés dessous restent clairs.
     var cardFocused: Bool {
         get { self[CardFocusKey.self] }
         set { self[CardFocusKey.self] = newValue }
@@ -243,7 +226,6 @@ struct ArtworkButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .environment(\.cardFocused, isFocused)
-                .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .animation(Theme.Motion.quick, value: configuration.isPressed)
         }
     }
@@ -256,43 +238,22 @@ private struct ArtworkFocus: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: min(cornerRadius, 20), style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius + 5, style: .continuous)
-                    .strokeBorder(Theme.Palette.focusFill, lineWidth: 5)
-                    .padding(-5)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Theme.Palette.focusFill, lineWidth: 6)
                     .opacity(isFocused ? 1 : 0)
             )
-            .shadow(color: isFocused ? glow.opacity(0.6) : .clear, radius: 42)
-            .scaleEffect(isFocused ? 1.07 : 1)
             .animation(Theme.Motion.focus, value: isFocused)
     }
 }
 
 extension View {
-    /// Image arrondie qui grandit au focus, cerclée de clair, avec un halo de couleur.
     func artworkFocus(cornerRadius: CGFloat = 20, glow: Color = Theme.Palette.moon) -> some View {
-        modifier(ArtworkFocus(cornerRadius: cornerRadius, glow: glow))
+        modifier(ArtworkFocus(cornerRadius: 0, glow: glow))
     }
 
-    /// Rangées qui défilent sous l'affiche : fondu en haut et du côté du menu, au lieu
-    /// d'images coupées net. À poser sur une vue large comme l'écran (1920 points) : le fondu
-    /// va de 111 à 146 points, le contenu commence à 168.
-    func shelfFade() -> some View {
-        mask(
-            LinearGradient(stops: [.init(color: .clear, location: 0),
-                                   .init(color: .clear, location: 0.058),
-                                   .init(color: .black, location: 0.076),
-                                   .init(color: .black, location: 1)],
-                           startPoint: .leading, endPoint: .trailing)
-                .mask(
-                    VStack(spacing: 0) {
-                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 26)
-                        Rectangle()
-                    }
-                )
-        )
-    }
+    func shelfFade() -> some View { clipped() }
 
     /// Liste verticale qui s'efface en haut et en bas de l'écran.
     func listFade(top: CGFloat = 16, bottom: CGFloat = 90) -> some View {
@@ -312,42 +273,17 @@ struct LiveMark: View {
 
     var body: some View {
         HStack(spacing: size * 0.38) {
-            Circle().fill(Theme.Palette.ember).frame(width: size * 0.46, height: size * 0.46)
-            Text("En direct").font(Theme.Typeface.label(size)).foregroundStyle(Theme.Palette.ember)
+            Circle().fill(Theme.Palette.textPrimary).frame(width: size * 0.46, height: size * 0.46)
+            Text("En direct").font(Theme.Typeface.label(size)).foregroundStyle(Theme.Palette.textPrimary)
         }
         .fixedSize()
-    }
-}
-
-/// Bouton rond d'icône (lecteur, barres d'outils).
-struct RoundIconButtonStyle: ButtonStyle {
-    var diameter: CGFloat = 76
-
-    func makeBody(configuration: Configuration) -> some View {
-        StyledLabel(configuration: configuration, diameter: diameter)
-    }
-
-    private struct StyledLabel: View {
-        let configuration: ButtonStyleConfiguration
-        let diameter: CGFloat
-        @Environment(\.isFocused) private var isFocused
-
-        var body: some View {
-            configuration.label
-                .font(.system(size: diameter * 0.38, weight: .semibold))
-                .foregroundStyle(isFocused ? Theme.Palette.onFocus : Theme.Palette.textPrimary)
-                .frame(width: diameter, height: diameter)
-                .background(Circle().fill(isFocused ? Theme.Palette.focusFill : Color.white.opacity(0.16)))
-                .scaleEffect(isFocused ? 1.1 : 1)
-                .animation(Theme.Motion.quick, value: isFocused)
-        }
     }
 }
 
 /// Fine barre de progression.
 struct ProgressLine: View {
     var progress: Double
-    var tint: Color = Theme.Palette.ember
+    var tint: Color = Theme.Palette.textPrimary
     var height: CGFloat = 4
     @Environment(\.onFocusPill) private var onPill
 
@@ -427,34 +363,12 @@ extension Date {
     }
 }
 
-/// Emblème de Minuit : croissant de lune et symbole « lecture » braise, comme l'icône
-/// de l'application (scripts/make_assets.py).
 struct MinuitMark: View {
     var size: CGFloat
-
     var body: some View {
-        let r = size * 0.40
-        ZStack {
-            Circle()
-                .fill(Theme.Palette.moon)
-                .frame(width: r * 2, height: r * 2)
-                .mask(
-                    ZStack {
-                        Rectangle()
-                        Circle()
-                            .frame(width: r * 2, height: r * 2)
-                            .offset(x: r * 0.52, y: -r * 0.18)
-                            .blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
-                )
-            PlayTriangle()
-                .fill(Theme.Palette.ember)
-                .frame(width: size * 0.18, height: size * 0.20)
-                .offset(x: r * 0.95, y: r * 0.78)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        Image("LeSeuil").resizable().scaledToFit()
+            .frame(width: size * 52 / 64, height: size)
+            .accessibilityHidden(true)
     }
 }
 

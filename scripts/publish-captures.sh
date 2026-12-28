@@ -17,14 +17,20 @@ rm -rf shots raw-shots && mkdir shots raw-shots
   echo '```'
 } > shots/README.md
 
+SHOTS_BRANCH="${MINUIT_SHOTS_BRANCH:-ci-screenshots}"
+case "$SHOTS_BRANCH" in
+  ci-screenshots|ci-screenshots-codex|ci-errors-codex) ;;
+  *) exit 2 ;;
+esac
+
 publish() {
   git -C shots add . || return 1
   git -C shots -c user.name="minuit-ci" -c user.email="minuit-ci@users.noreply.github.com" commit -qm "$1" || return 1
   # Le jeton ne doit pas apparaître dans un message d'erreur de git.
-  git -C shots -c http.postBuffer=157286400 push -qf "$REMOTE" ci-screenshots 2>&1 | sed -E 's#//[^@/]*@#//***@#g'
+  git -C shots -c http.postBuffer=157286400 push -qf "$REMOTE" "$SHOTS_BRANCH" 2>&1 | sed -E 's#//[^@/]*@#//***@#g'
 }
 
-git -C shots init -q && git -C shots checkout -q -b ci-screenshots
+git -C shots init -q && git -C shots checkout -q -b "$SHOTS_BRANCH"
 publish "Résumé des tests, Codemagic ${BUILD_NUMBER:-?}"
 
 if [ -d ui-tests.xcresult ]; then

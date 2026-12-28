@@ -35,6 +35,11 @@ targets:
       path: Resources/Info.plist
       properties:
         CFBundleDisplayName: Minuit
+        UIAppFonts:
+          - Manrope-Bold.ttf
+          - Manrope-ExtraBold.ttf
+          - Manrope-Medium.ttf
+          - Manrope-SemiBold.ttf
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: fr

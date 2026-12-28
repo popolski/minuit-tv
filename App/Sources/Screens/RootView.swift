@@ -30,6 +30,7 @@ struct RootView: View {
                         .padding(.horizontal, Theme.Metrics.safeHorizontal)
                     Group {
                         switch router.selectedTab {
+                        case .home: HomeView().onExitCommand { navFocus = .home }
                         case .search: SearchScreen().padding(.horizontal, Theme.Metrics.safeHorizontal)
                         case .live: LiveScreen()
                         case .guide: GuideScreen()
@@ -49,9 +50,15 @@ struct RootView: View {
                 // Fiche par-dessus : les onglets restent en place (focus et défilement retrouvés au retour).
                 .opacity(router.vodDetail == nil ? 1 : 0)
                 .disabled(router.vodDetail != nil)
+                .accessibilityHidden(router.vodDetail != nil)
                 if let detail = router.vodDetail {
-                    VODDetailScreen(detail: detail)
-                        .transition(.opacity)
+                    VStack(spacing: 0) {
+                        TopBar(navFocus: $navFocus).disabled(true).accessibilityHidden(true)
+                        VODDetailScreen(detail: detail)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .onExitCommand { router.vodDetail = nil }
+                    .transition(.opacity)
                 }
                 }
                 .animation(Theme.Motion.standard, value: router.vodDetail)
@@ -84,90 +91,41 @@ struct RootView: View {
 /// Fond de l'application : lumière d'ambiance, puis illustration plein écran s'il y en a une.
 /// Vue à part : un changement d'image ne redessine pas les écrans.
 private struct BackdropLayer: View {
-    @Environment(AppRouter.self) private var router
-
     var body: some View {
-        let artwork = router.stage.artwork
-        Color.clear
-            .overlay { AmbientBackdrop(color: router.ambient, image: artwork == nil ? router.ambientImage : nil) }
-            .overlay(alignment: .topTrailing) {
-                ZStack(alignment: .topTrailing) {
-                    if let artwork {
-                        HeroArtworkView(artwork: artwork)
-                            .id(artwork.id)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(Theme.Motion.backdrop, value: artwork)
-            }
-            .clipped()
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
+        Image("FondMinuit").resizable().ignoresSafeArea().allowsHitTesting(false)
     }
 }
 
-/// Lumière d'ambiance : nuit profonde, et une lueur qui prend la couleur de la chaîne focalisée.
 struct AmbientBackdrop: View {
     var color: Color
     var image: UIImage? = nil
-
-    var body: some View {
-        ZStack {
-            Theme.Palette.backdrop
-            if let image {
-                // Image très floutée : couleur et profondeur, sans détail lisible.
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 1300, height: 820)
-                    .blur(radius: 120)
-                    .opacity(0.42)
-                    .offset(x: 460, y: -160)
-                    .transition(.opacity)
-                    .id(ObjectIdentifier(image))
-            }
-            RadialGradient(colors: [color.opacity(0.34), color.opacity(0)],
-                           center: UnitPoint(x: 0.82, y: 0.14), startRadius: 0, endRadius: 980)
-            // La gauche et le bas restent dans la nuit : c'est là que se lit le texte.
-            LinearGradient(colors: [Theme.Palette.night.opacity(0.75), Theme.Palette.night.opacity(0)],
-                           startPoint: .bottomLeading, endPoint: UnitPoint(x: 0.7, y: 0.25))
-        }
-        .animation(Theme.Motion.backdrop, value: color)
-        .animation(Theme.Motion.backdrop, value: image.map(ObjectIdentifier.init))
-        .allowsHitTesting(false)
-    }
+    var body: some View { BackdropLayer() }
 }
 
-/// Barre du haut : emblème, navigation, heure.
 private struct TopBar: View {
     @Environment(AppModel.self) private var app
     var navFocus: FocusState<AppRouter.Tab?>.Binding
 
     var body: some View {
-        ZStack {
-            HStack(alignment: .center) {
-                MinuitMark(size: 72)
-                Spacer()
+        VStack(spacing: 4) {
+            HStack(spacing: 16) {
+                MinuitMark(size: 64)
+                Text("Minuit").font(Theme.Typeface.display(52))
+                Spacer(minLength: 10)
+                NavBar(navFocus: navFocus)
+                Spacer(minLength: 10)
                 TimelineView(.periodic(from: .now, by: 20)) { context in
-                    HStack(spacing: 24) {
-                        if let notice = expiryNotice {
-                            Text(notice).font(Theme.Typeface.caption(22)).foregroundStyle(Theme.Palette.ember)
-                        }
-                        Text(context.date.clockText)
-                            .font(.system(size: 34, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(Theme.Palette.textPrimary)
-                    }
+                    Text(context.date.clockText).font(Theme.Typeface.time(32))
                 }
             }
-            NavBar(navFocus: navFocus)
+            if let notice = expiryNotice {
+                Text(notice).font(Theme.Typeface.caption()).frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
-        .padding(.leading, 52)
-        .padding(.trailing, Theme.Metrics.safeHorizontal)
-        .padding(.top, 40)
-        .padding(.bottom, 12)
+        .foregroundStyle(Theme.Palette.textPrimary)
+        .padding(.horizontal, 80).padding(.top, 60).padding(.bottom, 16)
     }
 
-    /// Seule information de compte qui mérite l'écran principal ; le reste est dans Réglages › Compte.
     private var expiryNotice: String? {
         guard let expiry = app.session?.account.expiresAt else { return nil }
         let days = Calendar.current.dateComponents([.day], from: Date(), to: expiry).day ?? 0
@@ -199,7 +157,7 @@ private struct CrashReportSheet: View {
             }
             ScrollView {
                 Text(report.prefix(2600))
-                    .font(.system(size: 17, design: .monospaced))
+                    .font(.system(size: 24, design: .monospaced))
                     .foregroundStyle(Theme.Palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -222,23 +180,22 @@ private struct NavBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            item(.search, icon: "magnifyingglass")
-            item(.live, title: "Direct")
+            item(.home, title: "Accueil")
+            item(.live, title: "Chaînes")
             item(.guide, title: "Guide")
             item(.movies, title: "Films")
             item(.series, title: "Séries")
-            item(.settings, icon: "gearshape")
+            item(.search, title: "Recherche")
+            item(.settings, title: "Réglages")
         }
     }
 
-    private func item(_ tab: AppRouter.Tab, title: String? = nil, icon: String? = nil) -> some View {
-        Button { router.selectedTab = tab } label: {
-            Group {
-                if let title { Text(title).font(Theme.Typeface.label(27)) }
-                if let icon { Image(systemName: icon).font(.system(size: 26, weight: .semibold)) }
-            }
-            .frame(minWidth: 30)
-            .frame(height: 34)
+    private func item(_ tab: AppRouter.Tab, title: String) -> some View {
+        Button {
+            router.vodDetail = nil
+            router.selectedTab = tab
+        } label: {
+            Text(title).font(Theme.Typeface.label(31)).fixedSize()
         }
         .buttonStyle(NavSegmentStyle(isSelected: router.selectedTab == tab))
         .accessibilityIdentifier("nav-\(String(describing: tab))")
@@ -260,14 +217,13 @@ private struct NavSegmentStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .padding(.horizontal, 28)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .foregroundStyle(isFocused ? Theme.Palette.onFocus : (isSelected ? Theme.Palette.textPrimary : Theme.Palette.textSecondary))
                 .background(
-                    Capsule(style: .continuous)
-                        .fill(isFocused ? Theme.Palette.focusFill : (isSelected ? Color.white.opacity(0.16) : Color.clear))
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(isFocused ? Theme.Palette.focusFill : Color.clear)
                 )
-                .scaleEffect(isFocused ? 1.06 : 1)
                 .animation(Theme.Motion.quick, value: isFocused)
         }
     }

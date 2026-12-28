@@ -2,12 +2,7 @@ import SwiftUI
 import UIKit
 import MinuitCore
 
-/// Écran « Direct » :
-/// - menu à icônes : À l'antenne, Toutes les chaînes, Favoris, Récentes, catégories ;
-/// - « À l'antenne » (`HomeView`) : affiche plein écran et rangées d'images ;
-/// - listes : programmes en cours au centre, fiche de la chaîne focalisée à droite avec **aperçu vidéo
-///   en direct** (muet). Le clic passe en plein écran sans recharger le flux : l'aperçu et
-///   le plein écran utilisent le même et unique lecteur.
+/// Chaînes, catégories et aperçu partagé avec le lecteur.
 struct LiveScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
@@ -23,14 +18,9 @@ struct LiveScreen: View {
                 .focusSection()
                 .zIndex(2)
             switch section {
-            case .onAir:
-                HomeView()
-                    // Retour : des rangées vers le menu (pas de sortie de l'app).
-                    .onExitCommand { sidebarFocus = .onAir }
-                    .focusSection()
             case .list(let context):
                 ChannelListColumn(context: context, sidebarFocus: $sidebarFocus, focusedChannel: $focusedChannel)
-                    .frame(width: 850)
+                    .frame(width: 612)
                     .focusSection()
                 Group {
                     // Avant tout déplacement : dernière chaîne regardée, sinon la première de la liste.
@@ -41,22 +31,18 @@ struct LiveScreen: View {
                         Color.clear
                     }
                 }
-                .frame(width: 790)
-                .padding(.leading, 60)
+                .frame(width: 770)
+                .padding(.leading, 24)
                 .padding(.trailing, Theme.Metrics.safeHorizontal)
             }
         }
+        .padding(.bottom, 60)
         .onAppear {
-            if router.liveSection == nil {
-                let hasHistory = !app.preferences.favorites.isEmpty || !app.preferences.recents.isEmpty
-                router.liveSection = hasHistory ? .onAir : .list(.all)
-            }
+            if router.liveSection == nil { router.liveSection = .list(.all) }
             appearance += 1
         }
         .onDisappear { app.playback.stopPreview() }
-        .onChange(of: router.liveSection) { _, value in
-            if value == .onAir { app.playback.stopPreview() }
-        }
+        .onChange(of: router.liveSection) { _, _ in focusedChannel = nil }
         // Aperçu : démarre quand le focus reste une seconde sur une chaîne.
         .task(id: PreviewKey(channel: focusedChannel, appearance: appearance)) {
             guard let id = focusedChannel, case .list = section else { return }
@@ -64,8 +50,6 @@ struct LiveScreen: View {
             guard !Task.isCancelled, !router.isPlayerPresented else { return }
             app.playback.startPreview(id)
         }
-        // Lumière du fond : couleur du logo, puis image du programme de la chaîne focalisée.
-        .task(id: focusedChannel) { await updateAmbient(for: focusedChannel) }
     }
 
     private struct PreviewKey: Hashable {
@@ -73,21 +57,6 @@ struct LiveScreen: View {
         let appearance: Int
     }
 
-    private func updateAmbient(for id: ChannelID?) async {
-        guard let id, let channel = app.library.channel(id) else { return }
-        try? await Task.sleep(nanoseconds: 150_000_000)
-        guard !Task.isCancelled else { return }
-        var logo: PreparedLogo?
-        if let url = channel.logoURL { logo = await LogoCache.shared.logo(for: url) }
-        guard !Task.isCancelled else { return }
-        router.ambient = logo?.tile.glow ?? Theme.Palette.moon
-        var image: UIImage?
-        if let url = app.epg.nowNext(id).now?.imageURL {
-            image = await ArtworkCache.shared.image(for: url, maxPixel: ArtworkView.maxPixel)
-        }
-        guard !Task.isCancelled else { return }
-        router.ambientImage = image
-    }
 }
 
 // MARK: - Menu
@@ -114,7 +83,6 @@ private struct LiveRail: View {
 
     private var entries: [RailEntry<AppRouter.LiveSection>] {
         var entries: [RailEntry<AppRouter.LiveSection>] = [
-            RailEntry(value: .onAir, title: "À l'antenne", icon: "house"),
             RailEntry(value: .list(.all), title: "Toutes les chaînes", icon: "tv"),
             RailEntry(value: .list(.favorites), title: "Favoris", icon: "star"),
             RailEntry(value: .list(.recents), title: "Récentes", icon: "clock.arrow.circlepath"),
@@ -140,8 +108,8 @@ private struct ChannelListColumn: View {
     var body: some View {
         let channels = app.channels(in: context)
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(Theme.Typeface.display(52)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                .padding(.leading, Theme.Metrics.contentLeading - Theme.Metrics.railWidth)
+            Text(title).font(Theme.Typeface.display(44)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
+                .padding(.leading, 22)
                 .padding(.trailing, 20)
                 .padding(.bottom, 10)
 
@@ -153,8 +121,10 @@ private struct ChannelListColumn: View {
                         ForEach(channels) { channel in
                             Button { router.watch(channel.id, context: context, app: app) } label: {
                                 ChannelRowContent(channel: channel, showsTime: false)
+                                    .frame(height: 76)
                             }
                             .buttonStyle(PlainRowButtonStyle())
+                            .overlay(alignment: .bottom) { Theme.Palette.stroke.frame(height: 1).padding(.horizontal, 12) }
                             .focused($focused, equals: channel.id)
                             .accessibilityIdentifier("channel-\(channel.id.rawValue)")
                             .contextMenu {
@@ -174,10 +144,10 @@ private struct ChannelListColumn: View {
                     .padding(.horizontal, 10)
                 }
                 .scrollIndicators(.hidden)
-                .listFade()
             }
         }
-        .padding(.top, 46)
+        .padding(.top, 24)
+        .overlay(alignment: .trailing) { Theme.Palette.stroke.frame(width: 2) }
         .defaultFocus($focused, app.preferences.lastChannel)
         // Retour : de la liste des chaînes vers la section, à gauche (pas de sortie de l'app).
         .onExitCommand { sidebarFocus.wrappedValue = .list(context) }
@@ -230,10 +200,17 @@ private struct ChannelDetailPanel: View {
             let next = Array(upcoming.filter { $0.start >= now }.prefix(3))
             VStack(alignment: .leading, spacing: 0) {
                 PreviewBox(channel: channel, programme: current)
+                    .id(channel.id)
+                HStack(spacing: 18) {
+                    Text(app.displayName(channel)).lineLimit(1)
+                    LiveMark(size: 30)
+                }
+                .font(Theme.Typeface.label(30)).foregroundStyle(Theme.Palette.textPrimary)
+                .padding(.top, 16)
                 Text(current?.title ?? app.displayName(channel))
-                    .font(Theme.Typeface.hero(62)).foregroundStyle(Theme.Palette.textPrimary)
+                    .font(Theme.Typeface.hero(56)).foregroundStyle(Theme.Palette.textPrimary)
                     .lineLimit(2).minimumScaleFactor(0.65)
-                    .padding(.top, 34)
+                    .padding(.top, 6)
                 if let current {
                     HStack(spacing: 20) {
                         Text(current.start.clockText).foregroundStyle(Theme.Palette.textPrimary)
@@ -262,7 +239,7 @@ private struct ChannelDetailPanel: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    .padding(.top, 28)
+                    .padding(.top, 14)
                 }
                 if !variants.isEmpty {
                     // Une seule ligne par chaîne dans la liste : les autres versions se choisissent ici.
@@ -281,8 +258,7 @@ private struct ChannelDetailPanel: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.top, 52)
-            .padding(.bottom, 30)
+            .padding(.top, 24)
         }
         .onAppear { app.epg.ensureFresh([channel.id]) }
     }
@@ -294,8 +270,8 @@ struct PreviewBox: View {
     @Environment(AppModel.self) private var app
     let channel: Channel
     let programme: Programme?
-    var size = CGSize(width: 790, height: 444)
-    var cornerRadius: CGFloat = 28
+    var size = CGSize(width: 770, height: 405)
+    var cornerRadius: CGFloat = 0
 
     var body: some View {
         let controller = app.playback
@@ -327,11 +303,7 @@ struct PreviewBox: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        // Ombre portée par une forme placée dessous, pas par la vidéo elle-même.
-        .background(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(Theme.Palette.night)
-                .shadow(color: .black.opacity(0.4), radius: 36, y: 18)
-        )
+        .background(Theme.Palette.night)
     }
 }
 
@@ -348,28 +320,28 @@ struct ArtworkView: View {
     @State private var tile: LogoTile.Style?
 
     static let maxPixel: CGFloat = 900
+    let resolution: CGFloat
 
-    init(channel: Channel, programme: Programme?, cornerLogo: CGSize? = nil, onGlow: ((Color) -> Void)? = nil) {
+    init(channel: Channel, programme: Programme?, cornerLogo: CGSize? = nil, resolution: CGFloat = 900, onGlow: ((Color) -> Void)? = nil) {
         self.channel = channel
         self.programme = programme
+        self.resolution = resolution
         self.cornerLogo = cornerLogo
         self.onGlow = onGlow
         // Image déjà en mémoire : affichée tout de suite, sans passer par le logo.
-        _artwork = State(initialValue: programme?.imageURL.flatMap { ArtworkCache.shared.cached($0, maxPixel: Self.maxPixel) })
+        _artwork = State(initialValue: programme?.imageURL.flatMap { ArtworkCache.shared.cached($0, maxPixel: resolution) })
     }
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
             ZStack {
-                tile?.background ?? Theme.Palette.surfaceFocused
-                LinearGradient(colors: [Color.black.opacity(0), Color.black.opacity(0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                tile?.background ?? Theme.Palette.station(channel.name)
                 if let artwork {
                     Image(uiImage: artwork).resizable().scaledToFill()
                         .frame(width: size.width, height: size.height)
                         .clipped()
                     if let cornerLogo {
-                        LinearGradient(colors: [Color.black.opacity(0), Color.black.opacity(0.35)], startPoint: .center, endPoint: .bottom)
                         ChannelLogoView(channel: channel, size: cornerLogo) { loaded($0) }
                             .padding(14)
                             .padding(.bottom, 4)
@@ -383,7 +355,7 @@ struct ArtworkView: View {
                         .lineLimit(2)
                         .padding(24)
                 } else {
-                    ChannelLogoView(channel: channel, size: CGSize(width: size.width * 0.58, height: size.height * 0.58), showsTile: false) { loaded($0) }
+                    ChannelLogoView(channel: channel, size: CGSize(width: size.width * 0.84, height: size.height * 0.78), showsTile: false) { loaded($0) }
                 }
             }
             .frame(width: size.width, height: size.height)
@@ -392,12 +364,14 @@ struct ArtworkView: View {
         .environment(\.onFocusPill, false)
         .task(id: programme?.imageURL) {
             guard let url = programme?.imageURL else { artwork = nil; return }
-            artwork = await ArtworkCache.shared.image(for: url, maxPixel: Self.maxPixel)
+            artwork = ArtworkCache.shared.cached(url, maxPixel: resolution)
+            let result = await ArtworkCache.shared.image(for: url, maxPixel: resolution)
+            if !Task.isCancelled { artwork = result }
         }
     }
 
     private func loaded(_ logo: PreparedLogo) {
-        tile = logo.tile
+        if case .solid = logo.tile { tile = logo.tile }
         onGlow?(logo.tile.glow)
     }
 }
@@ -466,7 +440,7 @@ struct ChannelRowContent: View {
 
     private func row(current: Programme?, now: Date) -> some View {
         HStack(spacing: 26) {
-            ChannelLogoView(channel: channel, size: logoSize)
+            ChannelLogoView(channel: channel, size: logoSize, showsTile: showsTime)
             VStack(alignment: .leading, spacing: 5) {
                 Text(channelFirst ? app.displayName(channel) : (current?.title ?? app.displayName(channel)))
                     .font(Theme.Typeface.programme(30)).lineLimit(1).primaryText()
@@ -479,7 +453,7 @@ struct ChannelRowContent: View {
                 }
             }
             Spacer(minLength: 0)
-            if let current {
+            if let current, showsTime {
                 VStack(alignment: .trailing, spacing: 10) {
                     if showsTime {
                         Text("\(current.start.clockText) – \(current.end.clockText)").font(Theme.Typeface.time(20)).tertiaryText()

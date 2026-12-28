@@ -73,88 +73,29 @@ final class HeroStage {
     }
 }
 
-/// Rendu de l'illustration, calé en haut à droite d'un écran 1920 × 1080 et fondu dans la nuit
-/// à gauche (titre) et en bas (rangées).
+/// Illustration non voilée, limitée au cadre proposé par la fiche.
 struct HeroArtworkView: View {
     let artwork: HeroArtwork
 
-    private static let size = CGSize(width: 1640, height: 922)
-
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            switch artwork.kind {
-            case .landscape(let image):
-                Image(uiImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFill()
-                    .frame(width: Self.size.width, height: Self.size.height)
-                    .clipped()
-                    // Vignette du guide très agrandie : un léger flou évite l'effet de blocs.
-                    .blur(radius: image.size.width * image.scale < 640 ? 5 : 0)
-                    .mask { fade }
-            case .portrait(let image):
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: Self.size.width, height: Self.size.height)
-                    .clipped()
-                    .blur(radius: 60)
-                    .opacity(0.6)
-                    .mask { fade }
-                Image(uiImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(height: 900)
-                    .mask {
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3),
-                                               .init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
-                                       startPoint: .leading, endPoint: .trailing)
-                    }
-                    .mask { verticalFade }
-                    .padding(.trailing, 90)
-            case .logo(let logo):
-                RadialGradient(colors: [logo.tile.glow.opacity(0.75), logo.tile.glow.opacity(0)],
-                               center: UnitPoint(x: 0.68, y: 0.36), startRadius: 0, endRadius: 820)
-                    .frame(width: Self.size.width, height: Self.size.height)
-                    .mask { fade }
-                ZStack {
-                    RoundedRectangle(cornerRadius: 40, style: .continuous).fill(logo.tile.background)
-                        .shadow(color: .black.opacity(0.4), radius: 40, y: 20)
-                    Image(uiImage: logo.image)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .padding(.horizontal, 70)
-                        .padding(.vertical, 50)
+        GeometryReader { proxy in
+            ZStack {
+                Theme.Palette.surface
+                switch artwork.kind {
+                case .landscape(let image):
+                    Image(uiImage: image).resizable().scaledToFill()
+                case .portrait(let image):
+                    Image(uiImage: image).resizable().scaledToFit()
+                case .logo(let logo):
+                    logo.tile.background
+                    Image(uiImage: logo.image).resizable().scaledToFit().padding(48)
                 }
-                .frame(width: 560, height: 315)
-                .padding(.top, 210)
-                .padding(.trailing, 190)
             }
-            // Barre du haut lisible sur une image claire.
-            LinearGradient(colors: [Theme.Palette.night.opacity(0.7), Theme.Palette.night.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(width: Self.size.width, height: 200)
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
         }
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .topTrailing)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    private var fade: some View {
-        LinearGradient(stops: [.init(color: .clear, location: 0),
-                               .init(color: .black.opacity(0.16), location: 0.2),
-                               .init(color: .black.opacity(0.6), location: 0.45),
-                               .init(color: .black, location: 0.72)],
-                       startPoint: .leading, endPoint: .trailing)
-            .mask { verticalFade }
-    }
-
-    private var verticalFade: some View {
-        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.45),
-                               .init(color: .black.opacity(0.35), location: 0.75), .init(color: .clear, location: 1)],
-                       startPoint: .top, endPoint: .bottom)
     }
 }
 
@@ -191,7 +132,6 @@ struct HeroTitle: View {
             .lineLimit(2)
             .minimumScaleFactor(0.55)
             .frame(maxWidth: 1000, alignment: .leading)
-            .shadow(color: Theme.Palette.night.opacity(0.6), radius: 18)
     }
 }
 
@@ -206,6 +146,5 @@ struct HeroSummary: View {
             .lineSpacing(5)
             .lineLimit(lines)
             .frame(maxWidth: 820, alignment: .leading)
-            .shadow(color: Theme.Palette.night.opacity(0.8), radius: 10)
     }
 }

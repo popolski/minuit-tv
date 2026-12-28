@@ -154,3 +154,138 @@ workflows:
       - build.log
       - ui-tests.log
       - shots/blocages.txt
+
+  premiere-codex:
+    name: Minuit Première · Codex
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      xcode: 27.1
+      groups:
+        - github
+    cache:
+      cache_paths:
+        - $CM_BUILD_DIR/App/.spm-codex
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: premiere-codex
+          include: true
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Jeton GitHub valide
+        script: sh scripts/check-github-token.sh
+      - name: Version
+        script: |
+          MINUIT_BUILD=$((BUILD_NUMBER + 100))
+          MARKETING=$(grep -E '^\s+MARKETING_VERSION:' App/project.yml | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "MINUIT_BUILD=$MINUIT_BUILD" >> "$CM_ENV"
+          echo "MINUIT_VERSION=$MARKETING" >> "$CM_ENV"
+          echo "Minuit $MARKETING (build $MINUIT_BUILD) — commit ${CM_COMMIT:0:8}"
+          xcodebuild -version
+
+      - name: Tests MinuitCore (swift test)
+        script: |
+          set -o pipefail
+          swift test 2>&1 | tee core-tests.log | tail -n 40
+
+      - name: Vérifications statiques
+        script: sh scripts/static-checks.sh
+
+      - name: XcodeGen et dépendances
+        script: |
+          brew install xcodegen
+          # Identité réservée à cette IPA. Le projet source garde son identité de production.
+          sed -i '' -e 's/app\.minuit\.tv/app.minuit.tv.codex/g' -e 's/CFBundleDisplayName: Minuit$/CFBundleDisplayName: Minuit Codex/' App/project.yml
+          xcodegen generate --spec App/project.yml
+          xcodebuild -resolvePackageDependencies -project App/Minuit.xcodeproj -scheme Minuit \
+            -clonedSourcePackagesDirPath App/.spm-codex -skipPackagePluginValidation -skipMacroValidation | tail -n 5
+
+      - name: Application tvOS (IPA)
+        script: |
+          set -o pipefail
+          xcodebuild build \
+            -project App/Minuit.xcodeproj -scheme Minuit -configuration Release \
+            -destination 'generic/platform=tvOS' \
+            -derivedDataPath build/dd -clonedSourcePackagesDirPath App/.spm-codex \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=$MINUIT_BUILD > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -n 60; MINUIT_SHOTS_BRANCH=ci-errors-codex sh scripts/publish-captures.sh; exit 1; }
+          grep -E "warning:.*App/Sources" build.log | sort -u | head -n 40 || true
+          IPA="dist/Minuit-Codex-$MINUIT_VERSION-$MINUIT_BUILD-unsigned.ipa"
+          bash scripts/package-ipa.sh build/dd/Build/Products/Release-appletvos/Minuit.app "$IPA"
+          bash scripts/verify-ipa.sh "$IPA" app.minuit.tv.codex
+          (cd dist && shasum -a 256 *.ipa | tee SHA256SUMS.txt)
+
+      - name: Version de test indépendante (jamais latest)
+        script: |
+          set -eu
+          test "$CM_BRANCH" = premiere-codex
+          export GH_TOKEN="$GITHUB_TOKEN"
+          gh release create "premiere-codex-$MINUIT_BUILD" dist/*.ipa dist/SHA256SUMS.txt \
+            --repo popolski/minuit-tv --target "$CM_COMMIT" --prerelease --latest=false \
+            --title "Minuit Codex · $MINUIT_BUILD" --notes "Test tvOS isolé, IPA non signée. Commit $CM_COMMIT."
+
+    artifacts:
+      - dist/*.ipa
+      - dist/SHA256SUMS.txt
+      - build.log
+      - core-tests.log
+
+  captures-codex:
+    name: Captures d'écran (simulateur, mode démonstration)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: 27.1
+      groups:
+        - github
+    cache:
+      cache_paths:
+        - $CM_BUILD_DIR/App/.spm-codex
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: captures-codex
+          include: true
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Jeton GitHub valide
+        script: sh scripts/check-github-token.sh
+      - name: XcodeGen
+        script: |
+          brew install xcodegen
+          xcodegen generate --spec App/project.yml
+      - name: Compilation
+        script: |
+          DEVICE=$(xcrun simctl list devices available | grep -E "Apple TV 4K \(3rd generation\) \(" | grep -v "1080p" | head -n1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "DEVICE=$DEVICE" >> "$CM_ENV"
+          xcodebuild build-for-testing \
+            -project App/Minuit.xcodeproj -scheme Minuit -destination "id=$DEVICE" \
+            -derivedDataPath build/dd-test -clonedSourcePackagesDirPath App/.spm-codex \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -n 60; MINUIT_SHOTS_BRANCH=ci-screenshots-codex sh scripts/publish-captures.sh; exit 1; }
+      - name: Tests d'interface et publication des captures
+        # Un échec de test n'empêche pas la publication : les captures servent à le comprendre.
+        script: |
+          STATUS=0
+          xcodebuild test-without-building \
+            -project App/Minuit.xcodeproj -scheme Minuit -destination "id=$DEVICE" \
+            -derivedDataPath build/dd-test -clonedSourcePackagesDirPath App/.spm-codex \
+            -skipPackagePluginValidation -skipMacroValidation \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 180 \
+            -collect-test-diagnostics never \
+            -resultBundlePath ui-tests.xcresult > ui-tests.log 2>&1 || STATUS=$?
+          grep -E "MINUIT-UITEST|Test Case .*(passed|failed)|error:|TEST (EXECUTE )?(SUCCEEDED|FAILED)" ui-tests.log | head -n 300 || true
+          MINUIT_SHOTS_BRANCH=ci-screenshots-codex sh scripts/publish-captures.sh
+          exit $STATUS
+    artifacts:
+      - build.log
+      - ui-tests.log
+      - shots/blocages.txt

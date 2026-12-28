@@ -241,7 +241,7 @@ private struct VODChrome: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .lastTextBaseline, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(controller.item.title).font(Theme.Typeface.display(46)).foregroundStyle(.white).lineLimit(1)
+                        Text(controller.item.title).font(Theme.Typeface.display(60)).foregroundStyle(.white).lineLimit(1)
                         if let subtitle = controller.item.subtitle {
                             Text(subtitle).font(Theme.Typeface.label(26)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
                         }
@@ -275,8 +275,8 @@ private struct VODChrome: View {
             }
             .padding(.horizontal, 90)
             .padding(.bottom, 60)
-            .padding(.top, 140)
-            .background(LinearGradient(colors: [.clear, Color.black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
+            .padding(.top, 30)
+            .background(Theme.Palette.night)
         }
         .allowsHitTesting(false)
     }
@@ -292,7 +292,7 @@ private struct VODProgressBar: View {
             let fraction = duration > 0 ? min(1, max(0, position / duration)) : 0
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.22))
-                Capsule().fill(Theme.Palette.ember).frame(width: max(8, proxy.size.width * fraction))
+                Capsule().fill(Theme.Palette.textPrimary).frame(width: max(8, proxy.size.width * fraction))
                 Circle().fill(.white)
                     .frame(width: scrubbing ? 26 : 18, height: scrubbing ? 26 : 18)
                     .offset(x: proxy.size.width * fraction - (scrubbing ? 13 : 9))
@@ -424,7 +424,7 @@ private struct VODFailureCard: View {
 
     var body: some View {
         VStack(spacing: 26) {
-            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 60)).foregroundStyle(Theme.Palette.ember)
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 60)).foregroundStyle(Theme.Palette.textPrimary)
             Text(message).font(Theme.Typeface.title(34)).foregroundStyle(.white).multilineTextAlignment(.center)
                 .frame(maxWidth: 1100)
             HStack(spacing: 24) {
