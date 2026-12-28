@@ -31,22 +31,18 @@ struct VODScreen: View {
     private var hideAdult: Bool { app.preferences.hideAdultContent }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            RailMenu(entries: entries, selected: browser.section, identifierPrefix: "vod-sidebar-", focused: $sidebarFocus) { section in
+        HStack(alignment: .top, spacing: 0) {
+            RailMenu(entries: entries, selected: browser.section, identifierPrefix: "vod-sidebar-", focused: $sidebarFocus, collapsible: true) { section in
                 browser.section = section
             }
             .onExitCommand { backToTopBar() }
             .onChange(of: sidebarFocus) { _, value in
                 if let value, value != browser.section { browser.section = value }
             }
-            .background(Theme.Palette.night)
-            .frame(width: sidebarFocus == nil ? 72 : Theme.Metrics.railWidth, alignment: .trailing)
-            .clipped()
-            .mask { Rectangle().fill(sidebarFocus == nil ? Color.clear : Color.white) }
             .focusSection()
-            .zIndex(2)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.leading, sidebarFocus == nil ? -72 : 0)
                 .onExitCommand { sidebarFocus = browser.section }
                 .focusSection()
         }

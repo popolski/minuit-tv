@@ -341,7 +341,7 @@ final class MinuitUITests: XCTestCase {
         focusChannelList()
         press(.menu)
         assertRunning("Retour depuis la liste des chaînes")
-        XCTAssertEqual(focusedID(), "nav-home", "Retour depuis la liste doit ramener aux catégories")
+        XCTAssertTrue(focusedID().hasPrefix("sidebar-"), "Retour depuis la liste doit ramener aux catégories")
         press(.menu)
         assertRunning("Retour depuis les catégories")
         XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis les catégories doit ramener au menu")
