@@ -192,6 +192,8 @@ private struct VODShelves: View {
             .contentMargins(.top, 11, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
+            // Sans coupe explicite, la rangée suivante apparaît dans la marge du bas.
+            .clipped()
             .padding(.bottom, Theme.Metrics.safeVertical)
             // Retour : d'abord le bouton « Catégories », en haut, puis le menu.
             .onExitCommand {

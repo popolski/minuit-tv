@@ -208,7 +208,7 @@ struct ChannelPlate: View {
         ZStack {
             Color(ownColor ?? ChannelColor.color(for: channel.name))
             // Hauteur choisie pour que le bandeau de sélection d'une carte ne coupe pas le logo.
-            ChannelLogoView(channel: channel, size: CGSize(width: size.width * 0.62, height: size.height * 0.4))
+            ChannelLogoView(channel: channel, size: CGSize(width: size.width * 0.62, height: size.height * (ownColor == nil ? 0.4 : 0.5)))
         }
         .task(id: channel.logoURL) {
             guard let url = channel.logoURL else { ownColor = nil; return }

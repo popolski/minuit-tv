@@ -273,7 +273,7 @@ struct PreviewBox: View {
                     .opacity(controller.phase == .playing ? 1 : 0)
                     .animation(Theme.Motion.standard, value: controller.phase == .playing)
                 switch controller.phase {
-                case .tuning, .recovering where size.width > 400:
+                case .tuning where size.width > 400, .recovering where size.width > 400:
                     ProgressView().tint(Theme.Palette.textPrimary)
                 case .failed where size.width > 400:
                     Text("Aperçu indisponible").font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textPrimary)

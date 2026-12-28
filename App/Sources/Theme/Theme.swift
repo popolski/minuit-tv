@@ -286,10 +286,11 @@ struct ActionButtonStyle: ButtonStyle {
     var compact = false
     var horizontalPadding: CGFloat?
     var minWidth: CGFloat?
+    var dimsWhenDisabled = true
 
     func makeBody(configuration: Configuration) -> some View {
-        StyledLabel(configuration: configuration, compact: compact,
-                    horizontalPadding: horizontalPadding ?? (compact ? 24 : 32), minWidth: minWidth)
+        StyledLabel(configuration: configuration, compact: compact, horizontalPadding: horizontalPadding ?? (compact ? 24 : 32),
+                    minWidth: minWidth, dimsWhenDisabled: dimsWhenDisabled)
     }
 
     private struct StyledLabel: View {
@@ -297,6 +298,7 @@ struct ActionButtonStyle: ButtonStyle {
         let compact: Bool
         let horizontalPadding: CGFloat
         let minWidth: CGFloat?
+        let dimsWhenDisabled: Bool
         @Environment(\.isFocused) private var isFocused
         @Environment(\.isEnabled) private var isEnabled
 
@@ -312,7 +314,7 @@ struct ActionButtonStyle: ButtonStyle {
                 .frame(height: compact ? 64 : 88)
                 .background(RoundedRectangle(cornerRadius: compact ? Theme.Metrics.rowRadius : Theme.Metrics.buttonRadius)
                     .fill(isFocused ? Theme.Palette.accent : Theme.Palette.surface))
-                .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : 0.5))
+                .opacity(configuration.isPressed ? 0.8 : (isEnabled || !dimsWhenDisabled ? 1 : 0.5))
                 .animation(Theme.Motion.quick, value: isFocused)
         }
     }

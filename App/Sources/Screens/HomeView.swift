@@ -66,6 +66,7 @@ struct HomeView: View {
             // Chaque rangée s'arrête à la même place, son titre toujours visible.
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
+            .clipped()
             .padding(.bottom, 54)
         }
         .onExitCommand { backToTopBar() }

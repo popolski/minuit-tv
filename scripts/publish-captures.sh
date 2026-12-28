@@ -11,6 +11,7 @@ rm -rf shots raw-shots && mkdir shots raw-shots
   echo "Captures Codemagic ${BUILD_NUMBER:-?} — commit ${CM_COMMIT:-?}"
   echo
   echo '```'
+  [ -f core-tests.log ] && { echo "--- tests du cœur"; grep -E "error:|✘|Executed|Test run with" core-tests.log | head -n 40; }
   [ -f build.log ] && grep -E "error:|warning:.*App/(Sources|UITests)" build.log | sort -u | head -n 80
   [ -f ui-tests.log ] && grep -E "MINUIT-UITEST|Test Case .*(passed|failed)|error:|exceeded|TEST (EXECUTE )?(SUCCEEDED|FAILED)" ui-tests.log | head -n 300
   [ -f ui-tests.log ] && { echo "--- fin du journal"; tail -n 25 ui-tests.log; }
