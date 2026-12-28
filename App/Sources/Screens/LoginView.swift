@@ -17,59 +17,46 @@ struct LoginView: View {
     enum Field { case server, username, password, submit }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 110) {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack(spacing: 18) {
-                    MinuitMark(size: 72)
-                    Text("Minuit").font(Theme.Typeface.display(64)).foregroundStyle(Theme.Palette.textPrimary)
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 16) {
+                    Emblem()
+                    Text("Minuit").font(Theme.Typeface.wordmark).foregroundStyle(Theme.Palette.textPrimary)
                 }
+                TitleText(text: "Connexion", size: 64, lineHeight: 72, width: 920, maxLines: 1).padding(.top, 44)
                 Text("Saisissez les informations Xtream Codes fournies par votre fournisseur. Les identifiants sont conservés dans le trousseau sécurisé de l'Apple TV.")
-                    .font(Theme.Typeface.body(23))
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .padding(.bottom, 8)
-                TextField("Adresse du serveur (ex. exemple.tv:8080)", text: $server)
-                    .textContentType(.URL)
-                    .keyboardType(.URL)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .focused($field, equals: .server)
-                    .foregroundStyle(field == .server ? Theme.Palette.night : Theme.Palette.textPrimary)
-                TextField("Identifiant", text: $username)
-                    .textContentType(.username)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .focused($field, equals: .username)
-                    .foregroundStyle(field == .username ? Theme.Palette.night : Theme.Palette.textPrimary)
-                SecureField("Mot de passe", text: $password)
-                    .textContentType(.password)
-                    .focused($field, equals: .password)
-                    .foregroundStyle(field == .password ? Theme.Palette.night : Theme.Palette.textPrimary)
+                    .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12).padding(.bottom, 32)
+                VStack(spacing: 16) {
+                    EntryField(placeholder: "Adresse du serveur (ex. exemple.tv:8080)", text: $server, keyboard: .URL, contentType: .URL)
+                        .focused($field, equals: .server)
+                    EntryField(placeholder: "Identifiant", text: $username, contentType: .username)
+                        .focused($field, equals: .username)
+                    EntryField(placeholder: "Mot de passe", text: $password, isSecure: true, contentType: .password)
+                        .focused($field, equals: .password)
+                }
                 if let message {
-                    Label(message, systemImage: "exclamationmark.circle")
-                        .font(Theme.Typeface.label(24))
-                        .foregroundStyle(Theme.Palette.danger)
+                    Label(message, systemImage: "exclamationmark.circle.fill")
+                        .font(Theme.Typeface.bodyStrong).foregroundStyle(Theme.Palette.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true).padding(.top, 24)
                 }
                 Text("Adresse HTTP ou HTTPS, port compris (ex. http://exemple.tv:8080), ou lien M3U complet du fournisseur.")
-                    .font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textTertiary)
-                Button {
+                    .font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 20)
+                Button(isWorking ? "Connexion…" : "Se connecter") {
                     isWorking = true
                     Task {
                         await app.signIn(server: server, username: username, password: password)
                         isWorking = false
                     }
-                } label: {
-                    HStack {
-                        if isWorking { ProgressView() }
-                        Text(isWorking ? "Connexion…" : "Se connecter").font(Theme.Typeface.label(28)).primaryText()
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
                 }
-                .buttonStyle(GlassRowButtonStyle(cornerRadius: 40, horizontalPadding: 30, verticalPadding: 14))
+                .buttonStyle(ActionButtonStyle(minWidth: 358))
                 .disabled(isWorking || server.isEmpty || (XtreamCredentials.fromM3ULink(server) == nil && (username.isEmpty || password.isEmpty)))
                 .focused($field, equals: .submit)
+                .padding(.top, 32)
             }
-            .frame(width: 780)
+            .frame(width: 920, alignment: .leading)
             .onChange(of: server) { _, value in
                 // Lien M3U collé : on le répartit dans les trois champs (le mot de passe reste masqué).
                 guard let link = XtreamCredentials.fromM3ULink(value) else { return }
@@ -78,10 +65,12 @@ struct LoginView: View {
                 password = link.password
             }
 
+            VerticalSeparator().padding(.horizontal, 60)
             PhoneSetupPanel(setup: app.phoneSetup)
-                .frame(width: 600)
+                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, Theme.Metrics.safeHorizontal)
+        .padding(.vertical, 90)
         .onAppear {
             field = .server
             if !DemoMode.isEnabled { app.phoneSetup.start() }
@@ -94,12 +83,11 @@ private struct PhoneSetupPanel: View {
     let setup: PhoneSetupServer
 
     var body: some View {
-        VStack(spacing: 26) {
-            Text("Ou avec votre téléphone").font(Theme.Typeface.title(34)).foregroundStyle(Theme.Palette.textPrimary)
+        VStack(spacing: 32) {
+            Text("Ou avec votre téléphone").font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary)
             switch setup.status {
             case .unavailable(let reason):
-                Label(reason, systemImage: "wifi.exclamationmark")
-                    .font(Theme.Typeface.body(23)).foregroundStyle(Theme.Palette.textSecondary)
+                Text(reason).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary)
                     .multilineTextAlignment(.center)
             default:
                 if let image = setup.qrImage {
@@ -108,38 +96,37 @@ private struct PhoneSetupPanel: View {
                         .resizable()
                         .frame(width: 300, height: 300)
                         .padding(28)
-                        .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Color.white))
+                        .background(RoundedRectangle(cornerRadius: Theme.Metrics.rowRadius).fill(Color.white))
                         .accessibilityLabel("QR code de configuration")
                 }
-                VStack(spacing: 8) {
-                    Text("Scannez avec l’appareil photo du téléphone, puis saisissez vos identifiants sur la page qui s’ouvre.")
-                        .font(Theme.Typeface.body(22)).foregroundStyle(Theme.Palette.textSecondary)
-                        .multilineTextAlignment(.center)
-                    if let address = setup.address {
-                        Text("Sans QR code : ouvrez \(address) et tapez \(setup.session.displayCode)")
-                            .font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textTertiary)
-                            .multilineTextAlignment(.center)
-                    }
-                }
+                Text("Scannez avec l’appareil photo du téléphone, puis saisissez vos identifiants sur la page qui s’ouvre.")
+                    .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textPrimary)
+                    .multilineTextAlignment(.center)
                 statusLine
+                if let address = setup.address {
+                    Text("Sans QR code : ouvrez \(address) et tapez \(setup.session.displayCode)")
+                        .font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
             }
             Text("Le téléphone doit être sur le même réseau que l’Apple TV.")
-                .font(Theme.Typeface.caption(19)).foregroundStyle(Theme.Palette.textTertiary)
+                .font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary)
+                .multilineTextAlignment(.center)
         }
     }
 
     @ViewBuilder private var statusLine: some View {
         switch setup.status {
         case .phoneConnected:
-            Label("Téléphone connecté : remplissez la page, puis « Envoyer ».", systemImage: "iphone")
-                .font(Theme.Typeface.label(22)).foregroundStyle(Theme.Palette.textPrimary)
+            Text("Téléphone connecté : remplissez la page, puis « Envoyer ».")
+                .font(Theme.Typeface.bodyStrong).foregroundStyle(Theme.Palette.textPrimary).multilineTextAlignment(.center)
         case .signingIn:
-            HStack(spacing: 12) {
-                ProgressView()
-                Text("Vérification du compte…").font(Theme.Typeface.label(22)).foregroundStyle(Theme.Palette.textPrimary)
+            HStack(spacing: 20) {
+                ProgressView().tint(Theme.Palette.textPrimary)
+                Text("Vérification du compte…").font(Theme.Typeface.bodyStrong).foregroundStyle(Theme.Palette.textPrimary)
             }
         default:
-            Text("Code \(setup.session.displayCode)").font(Theme.Typeface.time(30)).foregroundStyle(Theme.Palette.textPrimary)
+            Text("Code \(setup.session.displayCode)").font(Theme.Typeface.button.monospacedDigit()).foregroundStyle(Theme.Palette.textPrimary)
         }
     }
 }

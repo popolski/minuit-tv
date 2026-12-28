@@ -22,9 +22,11 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     private var lastRevision = -1
     private var fetchWorkItem: DispatchWorkItem?
     private var observing = true
+    private var clockTimer: Timer?
 
     static let windowHours: Double = 12
-    static let pointsPerMinute: Double = 9
+    /// Deux heures à l'écran, comme sur la maquette.
+    static let pointsPerMinute: Double = 12
 
     init(app: AppModel, onSelect: @escaping (Programme?, Channel) -> Void) {
         self.app = app
@@ -53,8 +55,6 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
                                 withReuseIdentifier: ChannelHeaderView.reuseIdentifier)
         collectionView.register(TimeHeaderView.self, forSupplementaryViewOfKind: GuideLayout.timeHeaderKind,
                                 withReuseIdentifier: TimeHeaderView.reuseIdentifier)
-        collectionView.register(NowLineView.self, forSupplementaryViewOfKind: GuideLayout.nowLineKind,
-                                withReuseIdentifier: NowLineView.reuseIdentifier)
         view.addSubview(collectionView)
         reloadChannels()
         observeEPG()
@@ -66,11 +66,22 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         if channels.count != app.channels(in: context).count { reloadChannels() }
         scrollToNow(animated: false)
         requestVisibleEPG()
+        // L'heure actuelle avance dans la frise même sans défilement.
+        clockTimer?.invalidate()
+        clockTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let collectionView = self?.collectionView else { return }
+                for case let header as TimeHeaderView in collectionView.visibleSupplementaryViews(ofKind: GuideLayout.timeHeaderKind) {
+                    header.refresh()
+                }
+            }
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         observing = false
+        clockTimer?.invalidate()
     }
 
     // MARK: Données
@@ -144,7 +155,9 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     // MARK: Fenêtre temporelle
 
     func scrollToNow(animated: Bool) {
-        let x = max(0, layout.x(for: Date().addingTimeInterval(-30 * 60)) - layout.channelColumnWidth)
+        // La demi-heure en cours commence juste après la colonne des chaînes.
+        let halfHour = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 1800).rounded(.down) * 1800)
+        let x = max(0, layout.x(for: halfHour) - layout.channelColumnWidth - 36)
         collectionView.setContentOffset(CGPoint(x: x, y: collectionView.contentOffset.y), animated: animated)
     }
 
@@ -184,17 +197,13 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         let rowSlots = slots(indexPath.section)
         guard rowSlots.indices.contains(indexPath.item) else { return cell }
         let now = Date()
-        let hidden = hiddenWidth(at: indexPath)
         switch rowSlots[indexPath.item] {
         case .programme(let programme):
-            cell.configure(.init(title: programme.title,
-                                 timeText: "\(programme.start.clockText) – \(programme.end.clockText)",
-                                 isNow: programme.isAiring(at: now), isPast: programme.hasEnded(at: now),
-                                 isGap: false, progress: programme.progress(at: now)), hiddenWidth: hidden)
+            cell.configure(.init(title: programme.title, timeText: "\(programme.start.clockText) – \(programme.end.clockText)",
+                                 isPast: programme.hasEnded(at: now), isGap: false))
         case .gap(let interval):
             cell.configure(.init(title: "Non communiqué", timeText: interval.start.clockText,
-                                 isNow: interval.contains(now), isPast: interval.end <= now,
-                                 isGap: true, progress: 0), hiddenWidth: hidden)
+                                 isPast: interval.end <= now, isGap: true))
         }
         return cell
     }
@@ -210,13 +219,11 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
                 view.configure(channel: channel, name: app.displayName(channel), isFavorite: app.isFavorite(channel.id))
             }
             return view
-        case GuideLayout.timeHeaderKind:
+        default:
             let view = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: TimeHeaderView.reuseIdentifier,
                                                                        for: indexPath) as! TimeHeaderView
             view.configure(timeline: timeline, channelColumnWidth: layout.channelColumnWidth)
             return view
-        default:
-            return collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: NowLineView.reuseIdentifier, for: indexPath)
         }
     }
 
@@ -273,27 +280,9 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         fetchWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            self?.revealTitles()
-            self?.requestVisibleEPG()
-        }
+        let work = DispatchWorkItem { [weak self] in self?.requestVisibleEPG() }
         fetchWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
-    }
-
-    /// Largeur d'une case cachée par la colonne des chaînes. Une case presque entièrement
-    /// cachée garde son texte en place : il n'aurait plus la largeur de s'afficher.
-    private func hiddenWidth(at indexPath: IndexPath) -> CGFloat {
-        guard let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return 0 }
-        let hidden = collectionView.contentOffset.x + layout.channelColumnWidth - frame.minX
-        return hidden > 0 && frame.width - hidden > 120 ? hidden : 0
-    }
-
-    /// Défilement terminé : les titres des cases entamées se replacent dans la partie visible.
-    private func revealTitles() {
-        for indexPath in collectionView.indexPathsForVisibleItems {
-            (collectionView.cellForItem(at: indexPath) as? ProgrammeCell)?.setHiddenWidth(hiddenWidth(at: indexPath))
-        }
     }
 
     /// Ne demande le guide que pour les chaînes visibles (plus une marge).
@@ -307,7 +296,7 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     }
 }
 
-/// Écran « Guide TV » : en-tête (jour, heure, navigation) + grille UIKit.
+/// Écran « Guide » : titre et ligne d'information, groupes de chaînes et heures, puis la grille.
 struct GuideScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
@@ -324,27 +313,28 @@ struct GuideScreen: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Une seule ligne de commandes : groupes de chaînes à gauche, heures à droite.
-            HStack(spacing: 18) {
+        VStack(alignment: .leading, spacing: 0) {
+            GuideHeader(app: app, programme: focus?.programme, channel: focus?.channel)
+            HStack(spacing: 12) {
                 GuideGroupBar(app: app, selected: context) { group in
                     router.guideContext = group
                     focus = nil
                     proxy.controller?.setContext(group)
                 }
-                guideButton("Plus tôt", "chevron.left") { proxy.controller?.shiftWindow(byHours: -6) }
-                guideButton("Maintenant", "dot.radiowaves.left.and.right") { proxy.controller?.jumpToNow() }
-                guideButton("Plus tard", "chevron.right") { proxy.controller?.shiftWindow(byHours: 6) }
+                Group {
+                    Button { proxy.controller?.shiftWindow(byHours: -6) } label: { Label("Plus tôt", systemImage: "chevron.left") }
+                    Button("Maintenant") { proxy.controller?.jumpToNow() }
+                    Button { proxy.controller?.shiftWindow(byHours: 6) } label: { Label("Plus tard", systemImage: "chevron.right") }
+                }
+                .buttonStyle(ActionButtonStyle(compact: true))
+                .fixedSize()
             }
-            .padding(.horizontal, Theme.Metrics.safeHorizontal)
+            .padding(.top, 10)
             .focusSection()
 
-            GuideFocusHeader(app: app, programme: focus?.programme, channel: focus?.channel)
-                .padding(.horizontal, Theme.Metrics.safeHorizontal)
-
             if app.channels(in: context).isEmpty {
-                Text(context == .favorites ? "Aucun favori : maintenez OK sur une chaîne pour l’ajouter." : "Aucune chaîne dans ce groupe.")
-                    .font(Theme.Typeface.body(26)).foregroundStyle(Theme.Palette.textSecondary)
+                StatusMessage(title: context == .favorites ? "Aucun favori" : "Aucune chaîne dans ce groupe",
+                              detail: context == .favorites ? "Maintenez OK sur une chaîne pour l’ajouter." : nil)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 GuideGrid(app: app, proxy: proxy, context: context, onBack: backToTopBar, onFocus: { focus = ($0, $1) }) { programme, channel in
@@ -355,11 +345,14 @@ struct GuideScreen: View {
                     selected = (programme, channel)
                     showDetail = true
                 }
-                .padding(.leading, 62)
+                // Frise et sept lignes entières.
+                .frame(height: 68 + 7 * 88 - 8)
+                .padding(.top, 10)
                 .focusSection()
             }
         }
-        .padding(.top, 24)
+        .padding(.horizontal, Theme.Metrics.safeHorizontal)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onExitCommand { backToTopBar() }
         // Aperçu : démarre quand le focus reste une seconde sur une chaîne du guide.
         .task(id: focus?.channel.id) {
@@ -369,7 +362,7 @@ struct GuideScreen: View {
             app.playback.startPreview(id)
         }
         .onDisappear { app.playback.stopPreview() }
-        .sheet(isPresented: $showDetail, onDismiss: {
+        .fullScreenCover(isPresented: $showDetail, onDismiss: {
             // Le lecteur ne s'ouvre qu'une fois la fiche refermée (voir ProgrammeDetailView).
             guard let choice = pendingChoice, let selected else { return }
             pendingChoice = nil
@@ -385,61 +378,44 @@ struct GuideScreen: View {
     }
 }
 
-private func guideButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-        Label(title, systemImage: symbol).font(Theme.Typeface.label(22)).primaryText()
-    }
-    .buttonStyle(PlainRowButtonStyle(cornerRadius: 30, horizontalPadding: 22, verticalPadding: 11))
-    .fixedSize()
-}
-
-/// Fiche de la case focalisée, au-dessus de la grille : logo, état, horaires, titre, résumé.
-/// Hauteur fixe : la grille ne saute pas quand le résumé change de longueur.
-private struct GuideFocusHeader: View {
+/// Titre de la page, et sous lui la case sélectionnée : chaîne, jour, horaires, titre, résumé.
+/// À droite, l'aperçu muet de la chaîne (réglage « Aperçu dans le guide »). Hauteur fixe.
+private struct GuideHeader: View {
     let app: AppModel
     let programme: Programme?
     let channel: Channel?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 30) {
-            if let channel {
-                if app.settings.guidePreview {
-                    // Aperçu muet de la chaîne (même lecteur que l'écran Direct : un clic sur le
-                    // programme en cours passe en plein écran sans recharger).
-                    PreviewBox(channel: channel, programme: programme, size: CGSize(width: 302, height: 170), cornerRadius: 20)
-                } else {
-                    ChannelLogoView(channel: channel, size: CGSize(width: 220, height: 124))
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    if let programme {
-                        let now = Date()
-                        HStack(spacing: 14) {
-                            if programme.isAiring(at: now) { LiveMark(size: 22) }
-                            Text("\(app.displayName(channel)) · \(DayLabel.label(for: programme.start, relativeTo: now, timeZone: .current)) · \(programme.start.clockText) – \(programme.end.clockText)")
-                                .font(Theme.Typeface.time(22)).foregroundStyle(Theme.Palette.textSecondary)
-                        }
-                        Text(programme.title).font(Theme.Typeface.hero(52)).minimumScaleFactor(0.7).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                        Text(programme.summary ?? " ").font(Theme.Typeface.body(22)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(2)
-                    } else {
-                        Text(app.displayName(channel)).font(Theme.Typeface.label(30)).foregroundStyle(Theme.Palette.textPrimary)
-                        Text("Programme non communiqué").font(Theme.Typeface.programme(36)).foregroundStyle(Theme.Palette.textTertiary)
-                    }
-                }
-                Spacer(minLength: 0)
-            } else {
-                Text("Choisissez un programme pour afficher sa fiche.")
-                    .font(Theme.Typeface.body(24)).foregroundStyle(Theme.Palette.textTertiary)
-                Spacer(minLength: 0)
+        HStack(alignment: .top, spacing: 32) {
+            VStack(alignment: .leading, spacing: 0) {
+                TitleText(text: "Guide des programmes", size: 64, lineHeight: 72, width: 900, maxLines: 1)
+                info.font(Theme.Typeface.meta).lineLimit(1).frame(height: 36)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if app.settings.guidePreview, let channel {
+                PreviewBox(channel: channel, programme: programme, size: CGSize(width: 192, height: 108))
             }
         }
-        .frame(height: 170, alignment: .top)
-        .animation(Theme.Motion.standard, value: programme?.id)
+        .frame(height: 108, alignment: .top)
     }
 
+    private var info: Text {
+        guard let channel else {
+            return Text("Choisissez un programme.").foregroundStyle(Theme.Palette.textSecondary)
+        }
+        let name = [channel.number.map(String.init), app.displayName(channel)].compactMap { $0 }.joined(separator: " · ")
+        guard let programme else {
+            return Text(name + " · Programme non communiqué").foregroundStyle(Theme.Palette.textPrimary)
+        }
+        let day = DayLabel.label(for: programme.start, relativeTo: Date(), timeZone: .current)
+        return Text("\(name) · \(day) · \(programme.start.clockText) – \(programme.end.clockText) · \(programme.title)")
+            .foregroundStyle(Theme.Palette.textPrimary)
+            + Text(programme.summary.map { "   " + $0 } ?? "").foregroundStyle(Theme.Palette.textSecondary)
+    }
 }
 
 /// Groupes de chaînes du guide : Favoris, Toutes, Récentes, puis les catégories visibles.
-/// Un clic change le groupe ; le groupe choisi garde un fond clair.
+/// Un clic change le groupe ; le groupe affiché reste en ivoire et en gras.
 private struct GuideGroupBar: View {
     let app: AppModel
     let selected: ChannelListContext
@@ -448,43 +424,30 @@ private struct GuideGroupBar: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                LazyHStack(spacing: 12) {
+                LazyHStack(spacing: 4) {
                     ForEach(groups, id: \.context) { group in
                         Button { onSelect(group.context) } label: {
-                            HStack(spacing: 8) {
-                                if let icon = group.icon { Image(systemName: icon).font(.system(size: 18, weight: .semibold)) }
-                                Text(group.title).font(Theme.Typeface.label(22)).lineLimit(1)
-                            }
-                            .primaryText()
+                            ChoiceLabel(title: group.title, isCurrent: group.context == selected).fixedSize()
                         }
-                        .buttonStyle(PlainRowButtonStyle(isSelected: group.context == selected, cornerRadius: 26, horizontalPadding: 22, verticalPadding: 11))
-                        .fixedSize()
+                        .buttonStyle(RowButtonStyle(height: 64, horizontalPadding: 20, fillsWidth: false))
                         .id(group.context)
                     }
                 }
-                .padding(.vertical, 12)
-                .padding(.horizontal, 4)
             }
-            .scrollClipDisabled()
+            .scrollIndicators(.hidden)
             // Hauteur fixe : une rangée paresseuse prendrait sinon la moitié de l'écran à la grille.
-            .frame(height: 72)
+            .frame(height: 64)
             .onAppear { proxy.scrollTo(selected, anchor: .center) }
         }
     }
 
-    private struct Group {
-        let context: ChannelListContext
-        let title: String
-        let icon: String?
-    }
-
-    private var groups: [Group] {
-        var result: [Group] = []
-        if !app.preferences.favorites.isEmpty { result.append(Group(context: .favorites, title: "Favoris", icon: "star.fill")) }
-        result.append(Group(context: .all, title: "Toutes", icon: nil))
-        if !app.preferences.recents.isEmpty { result.append(Group(context: .recents, title: "Récentes", icon: "clock.arrow.circlepath")) }
+    private var groups: [(context: ChannelListContext, title: String)] {
+        var result: [(context: ChannelListContext, title: String)] = []
+        if !app.preferences.favorites.isEmpty { result.append((.favorites, "Favoris")) }
+        result.append((.all, "Toutes"))
+        if !app.preferences.recents.isEmpty { result.append((.recents, "Récentes")) }
         for category in app.library.visibleCategories(preferences: app.preferences) {
-            result.append(Group(context: .category(category.id), title: category.name, icon: nil))
+            result.append((.category(category.id), category.name))
         }
         return result
     }

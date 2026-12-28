@@ -42,89 +42,57 @@ final class ArtworkCache: @unchecked Sendable {
     }
 }
 
-/// Image distante (affiche, fond), repli dégradé avec icône.
-struct RemoteImage: View {
-    let url: URL?
-    var placeholderIcon = "film"
-    /// Plus grand côté en pixels après réduction.
-    var maxPixel: CGFloat = 500
-
-    @State private var image: UIImage?
-
-    var body: some View {
-        ZStack {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                LinearGradient(colors: [Theme.Palette.surfaceFocused, Theme.Palette.night], startPoint: .topLeading, endPoint: .bottomTrailing)
-                if !placeholderIcon.isEmpty { Image(systemName: placeholderIcon).font(.system(size: 44, weight: .light)).foregroundStyle(Theme.Palette.textTertiary) }
-            }
-        }
-        .task(id: url) {
-            guard let url else { image = nil; return }
-            if let cached = ArtworkCache.shared.cached(url, maxPixel: maxPixel) { image = cached; return }
-            image = await ArtworkCache.shared.image(for: url, maxPixel: maxPixel)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// Affiche 2:3. L'affiche porte son propre titre : il n'est écrit dessus que si l'image manque,
-/// et dessous dans la recherche (où aucune affiche plein écran ne le rappelle).
+/// Affiche 2:3, sept par rangée. L'affiche porte son propre titre : il n'est écrit que si l'image
+/// manque, et dans le bandeau vermillon quand elle est sélectionnée.
 struct PosterCard: View {
     @Environment(\.cardFocused) private var isFocused
     let title: String
     let posterURL: URL?
     var progress: Double?
     var finished = false
-    var icon = "film"
-    var showsTitle = false
 
     @State private var image: UIImage?
 
-    static let size = CGSize(width: 252, height: 360)
-    private static let maxPixel: CGFloat = 540
+    static let size = Theme.Metrics.poster
+    private static let maxPixel: CGFloat = 720
+
+    init(title: String, posterURL: URL?, progress: Double? = nil, finished: Bool = false) {
+        self.title = title
+        self.posterURL = posterURL
+        self.progress = progress
+        self.finished = finished
+        _image = State(initialValue: posterURL.flatMap { ArtworkCache.shared.cached($0, maxPixel: Self.maxPixel) })
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ZStack(alignment: .bottomLeading) {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .frame(width: Self.size.width, height: Self.size.height)
-                        .clipped()
-                } else {
-                    LinearGradient(colors: [Theme.Palette.surfaceFocused, Theme.Palette.nightRaised, Theme.Palette.night],
-                                   startPoint: .topTrailing, endPoint: .bottomLeading)
-                    Image(systemName: icon).font(.system(size: 40, weight: .light)).foregroundStyle(Theme.Palette.textTertiary.opacity(0.6))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(20)
-                    Text(title).font(Theme.Typeface.programme(33)).foregroundStyle(Theme.Palette.textPrimary)
-                        .lineLimit(4).minimumScaleFactor(0.7)
+        ZStack {
+            if let image {
+                Image(uiImage: image).resizable().interpolation(.high).scaledToFill()
+                    .frame(width: Self.size.width, height: Self.size.height).clipped()
+            } else {
+                Color(ChannelColor.color(for: title))
+                if !isFocused {
+                    Text(title).font(Theme.Typeface.font(.extrabold, 36)).foregroundStyle(Theme.Palette.textPrimary)
+                        .multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.67)
                         .padding(18)
-                        .padding(.bottom, 6)
                 }
-            }
-            .frame(width: Self.size.width, height: Self.size.height)
-            .overlay(alignment: .bottom) {
-                if let progress, progress > 0 { EdgeProgress(progress: progress) }
-            }
-            .overlay(alignment: .topTrailing) {
-                if finished {
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 30))
-                        .foregroundStyle(.white, Theme.Palette.moon).padding(12)
-                }
-            }
-            .artworkFocus(cornerRadius: 18)
-            if showsTitle {
-                Text(title).font(Theme.Typeface.label(21)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                    .offset(y: isFocused ? 8 : 0)
-                    .animation(Theme.Motion.focus, value: isFocused)
             }
         }
-        .frame(width: Self.size.width)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .overlay(alignment: .bottom) {
+            if let progress, progress > 0 {
+                ProgressLine(progress: progress, height: 8).padding(14).padding(.bottom, isFocused ? 64 : 0)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if finished {
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 36))
+                    .foregroundStyle(Theme.Palette.background, Theme.Palette.textPrimary).padding(14)
+            }
+        }
+        .selectionFrame(title: title)
         .task(id: posterURL) {
             guard let posterURL else { image = nil; return }
-            if let cached = ArtworkCache.shared.cached(posterURL, maxPixel: Self.maxPixel) { image = cached; return }
             image = await ArtworkCache.shared.image(for: posterURL, maxPixel: Self.maxPixel)
         }
         .accessibilityElement(children: .ignore)
@@ -132,47 +100,96 @@ struct PosterCard: View {
     }
 }
 
-/// Carte « Reprendre la lecture » (accueil), au format des cartes du direct : l'affiche nette
-/// sur elle-même floutée, avancement au bord, titre et temps restant dessous.
+/// Grand visuel d'une fiche : image large, sinon l'affiche entière sur un fond sobre, sinon le titre.
+struct DetailVisual: View {
+    /// Images possibles, de la plus large à l'affiche ; vide tant que la fiche charge.
+    let urls: [URL]
+    let title: String
+    let size: CGSize
+    var isLoading = false
+
+    @State private var image: UIImage?
+    @State private var isLoaded = false
+
+    var body: some View {
+        ZStack {
+            if let image, image.size.width / max(1, image.size.height) >= 1.2 {
+                Image(uiImage: image).resizable().interpolation(.high).scaledToFill()
+                    .frame(width: size.width, height: size.height).clipped()
+            } else if let image {
+                Color(ChannelColor.color(for: title))
+                Image(uiImage: image).resizable().interpolation(.high).scaledToFit()
+                    .frame(height: size.height)
+            } else if isLoaded, !isLoading {
+                Color(ChannelColor.color(for: title))
+                Text(title).font(Theme.Typeface.title(84)).foregroundStyle(Theme.Palette.textPrimary)
+                    .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5).padding(60)
+            } else {
+                Theme.Palette.surface
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .task(id: "\(isLoading)|" + urls.map(\.absoluteString).joined(separator: "|")) {
+            guard !isLoading else { return }
+            for url in urls {
+                let loaded = await ArtworkCache.shared.image(for: url, maxPixel: 1920)
+                guard !Task.isCancelled else { return }
+                if let loaded { image = loaded; break }
+            }
+            isLoaded = true
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Carte « Reprendre la lecture » (accueil), au format des cartes du direct : l'affiche entière
+/// sur un fond sobre, l'avancement et le titre.
 struct ContinueCard: View {
     @Environment(\.cardFocused) private var isFocused
     let entry: WatchProgress.Entry
-
-    private static let size = CGSize(width: 404, height: 222)
+    @State private var image: UIImage?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 8) {
             ZStack {
-                RemoteImage(url: entry.imageURL, placeholderIcon: "")
-                    .frame(width: Self.size.width, height: Self.size.height)
-                    .blur(radius: 26)
-                    .overlay(Theme.Palette.night.opacity(0.35))
-                RemoteImage(url: entry.imageURL, placeholderIcon: entry.kind == .movie ? "film" : "tv")
-                    .frame(width: 148, height: Self.size.height)
-                    .clipped()
-                    .shadow(color: .black.opacity(0.4), radius: 18)
+                Color(ChannelColor.color(for: entry.title))
+                if let image {
+                    let isLandscape = image.size.width / max(1, image.size.height) >= 1.2
+                    Image(uiImage: image).resizable().interpolation(.high)
+                        .aspectRatio(contentMode: isLandscape ? .fill : .fit)
+                        .frame(width: Theme.Metrics.card.width, height: Theme.Metrics.card.height).clipped()
+                } else if !isFocused {
+                    Text(entry.title).font(Theme.Typeface.font(.extrabold, 40)).foregroundStyle(Theme.Palette.textPrimary)
+                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6).padding(24)
+                }
             }
-            .frame(width: Self.size.width, height: Self.size.height)
-            .clipped()
+            .frame(width: Theme.Metrics.card.width, height: Theme.Metrics.card.height)
             .overlay(alignment: .bottom) {
-                if !entry.queued { EdgeProgress(progress: entry.fraction) }
+                if !entry.queued {
+                    ProgressLine(progress: entry.fraction, height: 8).padding(14).padding(.bottom, isFocused ? 64 : 0)
+                }
             }
-            .artworkFocus()
-            VStack(alignment: .leading, spacing: 6) {
-                Text(entry.title).font(Theme.Typeface.programme(27)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                Text(caption).font(Theme.Typeface.body(21)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
-            }
-            .padding(.top, 18)
-            .offset(y: isFocused ? 8 : 0)
-            .animation(Theme.Motion.focus, value: isFocused)
+            .selectionFrame(title: entry.title)
+            CardCaption(text: entry.title)
         }
-        .frame(width: Self.size.width, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .task(id: entry.imageURL) {
+            guard let url = entry.imageURL else { image = nil; return }
+            image = await ArtworkCache.shared.image(for: url, maxPixel: 900)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([entry.title, entry.subtitle].compactMap { $0 }.joined(separator: ", "))
     }
+}
 
-    private var caption: String {
-        if entry.queued { return ["À suivre", entry.subtitle].compactMap { $0 }.joined(separator: " · ") }
-        return VODFormat.remaining(position: entry.position, duration: entry.duration)
+/// Titre sous une carte ; il s'efface quand le bandeau de sélection le porte déjà.
+struct CardCaption: View {
+    @Environment(\.cardFocused) private var isFocused
+    let text: String
+
+    var body: some View {
+        Text(text).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
+            .frame(width: Theme.Metrics.card.width, height: 42, alignment: .leading)
+            .opacity(isFocused ? 0 : 1)
     }
 }
 
@@ -191,8 +208,8 @@ enum VODFormat {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
-    /// Ligne d'informations d'une fiche : « 2019 · Drame · 1 h 49 · ★ 7,4 ».
-    static func meta(year: Int?, genre: String?, duration: Int?, rating: Double?) -> String {
+    /// Informations d'une fiche : « 2019 », « Drame », « 1 h 49 », « ★ 7,4 ».
+    static func meta(year: Int?, genre: String?, duration: Int?, rating: Double?) -> [String] {
         var parts: [String] = []
         if let year { parts.append(String(year)) }
         if let genre = genre?.split(separator: ",").prefix(2).map({ $0.trimmingCharacters(in: .whitespaces) }).joined(separator: ", "), !genre.isEmpty {
@@ -200,6 +217,6 @@ enum VODFormat {
         }
         if let label = VODText.durationLabel(duration) { parts.append(label) }
         if let rating { parts.append("★ " + String(format: "%.1f", rating).replacingOccurrences(of: ".", with: ",")) }
-        return parts.joined(separator: " · ")
+        return parts
     }
 }

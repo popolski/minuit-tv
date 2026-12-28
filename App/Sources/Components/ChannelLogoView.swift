@@ -2,10 +2,12 @@ import SwiftUI
 import UIKit
 import MinuitCore
 
-/// Logo prêt à l'affichage : image décodée et style de tuile calculé une seule fois.
+/// Logo prêt à l'affichage : image décodée et rendu choisi une seule fois.
 struct PreparedLogo {
     let image: UIImage
     let tile: LogoTile.Style
+    /// Logo sombre d'une seule couleur : dessiné en ivoire (illisible sur le fond noir sinon).
+    let isTinted: Bool
 }
 
 /// Cache des logos : mémoire (NSCache) + cache HTTP disque (URLCache, dans Caches).
@@ -44,7 +46,9 @@ final class LogoCache: @unchecked Sendable {
                       (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
                       let image = UIImage(data: data) else { return nil }
                 let prepared = image.preparingForDisplay() ?? image
-                return PreparedLogo(image: prepared, tile: LogoAnalyzer.tileStyle(of: prepared))
+                let stats = LogoAnalyzer.statistics(of: prepared)
+                return PreparedLogo(image: prepared, tile: stats.map(LogoTile.style(for:)) ?? .light,
+                                    isTinted: stats.map(LogoTile.canBeTinted) ?? false)
             }
             inflight[url] = task
             return task
@@ -56,10 +60,10 @@ final class LogoCache: @unchecked Sendable {
     }
 }
 
-/// Analyse des pixels d'un logo (réduit à 32×32) pour choisir la couleur de sa tuile.
+/// Analyse des pixels d'un logo (réduit à 32×32) pour choisir son rendu.
 enum LogoAnalyzer {
-    static func tileStyle(of image: UIImage) -> LogoTile.Style {
-        guard let cgImage = image.cgImage else { return .light }
+    static func statistics(of image: UIImage) -> LogoTile.Statistics? {
+        guard let cgImage = image.cgImage else { return nil }
         let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
@@ -70,7 +74,7 @@ enum LogoAnalyzer {
             context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
         }
-        guard drawn else { return .light }
+        guard drawn else { return nil }
 
         func rgba(_ x: Int, _ y: Int) -> (r: Double, g: Double, b: Double, a: Double) {
             let i = (y * side + x) * 4
@@ -82,99 +86,162 @@ enum LogoAnalyzer {
 
         var edge: [(r: Double, g: Double, b: Double)] = []
         var edgeTotal = 0
-        var contentLum = 0.0
-        var contentCount = 0.0
+        var content: [(r: Double, g: Double, b: Double)] = []
         for y in 0..<side {
             for x in 0..<side {
                 let p = rgba(x, y)
-                if p.a > 0.5 {
-                    contentLum += (0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b)
-                    contentCount += 1
-                }
+                if p.a > 0.5 { content.append((p.r, p.g, p.b)) }
                 if x == 0 || y == 0 || x == side - 1 || y == side - 1 {
                     edgeTotal += 1
                     if p.a > 0.9 { edge.append((p.r, p.g, p.b)) }
                 }
             }
         }
-        let count = Double(max(1, edge.count))
-        let mean = LogoTile.RGB(r: edge.map(\.r).reduce(0, +) / count,
-                                g: edge.map(\.g).reduce(0, +) / count,
-                                b: edge.map(\.b).reduce(0, +) / count)
-        let variance = edge.map { abs($0.r - mean.r) + abs($0.g - mean.g) + abs($0.b - mean.b) }.reduce(0, +) / count / 3
-        let stats = LogoTile.Statistics(edgeOpacity: Double(edge.count) / Double(max(1, edgeTotal)),
-                                        edgeColor: mean, edgeVariance: variance,
-                                        contentLuminance: contentCount > 0 ? contentLum / contentCount : 0.5)
-        return LogoTile.style(for: stats)
+        let border = average(edge)
+        let body = average(content)
+        return LogoTile.Statistics(edgeOpacity: Double(edge.count) / Double(max(1, edgeTotal)),
+                                   edgeColor: border.mean, edgeVariance: border.spread,
+                                   contentLuminance: content.isEmpty ? 0.5 : body.mean.luminance,
+                                   contentSpread: content.isEmpty ? 1 : body.spread)
+    }
+
+    /// Couleur moyenne et écart moyen à cette couleur.
+    private static func average(_ pixels: [(r: Double, g: Double, b: Double)]) -> (mean: LogoTile.RGB, spread: Double) {
+        let count = Double(max(1, pixels.count))
+        let mean = LogoTile.RGB(r: pixels.map(\.r).reduce(0, +) / count,
+                                g: pixels.map(\.g).reduce(0, +) / count,
+                                b: pixels.map(\.b).reduce(0, +) / count)
+        let spread = pixels.map { abs($0.r - mean.r) + abs($0.g - mean.g) + abs($0.b - mean.b) }.reduce(0, +) / count / 3
+        return (mean, spread)
     }
 }
 
-extension LogoTile.Style {
-    var background: Color {
-        switch self {
-        case .solid(let c): return Color(red: c.r, green: c.g, blue: c.b)
-        case .dark: return Color(red: 0.11, green: 0.15, blue: 0.25)
-        case .light: return Color(red: 0.96, green: 0.97, blue: 0.99)
-        }
-    }
-
-    /// Couleur d'ambiance (halo de fond) associée au logo.
-    var glow: Color {
-        switch self {
-        case .solid(let c): return Color(red: c.r, green: c.g, blue: c.b)
-        case .dark, .light: return Theme.Palette.moon
-        }
-    }
+extension Color {
+    init(_ rgb: LogoTile.RGB) { self.init(red: rgb.r, green: rgb.g, blue: rgb.b) }
 }
 
-/// Tuile de logo de chaîne : fond prolongeant le logo, repli typographique (initiales).
+/// Logo de chaîne, sans cadre sur le fond de l'application. Un logo sombre d'une seule couleur
+/// passe en ivoire ; un logo livré avec son propre fond le garde ; un logo sombre à plusieurs
+/// couleurs est posé sur un ivoire pour rester lisible. Sans logo : le nom de la chaîne.
 struct ChannelLogoView: View {
     let channel: Channel
-    var size: CGSize = Theme.Metrics.logoSize
-    /// Faux : le logo seul, sur le fond déjà coloré de l'image qui le contient.
-    var showsTile = true
-    var onLoaded: ((PreparedLogo) -> Void)? = nil
+    var size = CGSize(width: 160, height: 64)
+    /// Agrandissement maximal d'un petit logo (grands visuels) : au-delà, il deviendrait flou.
+    var maxUpscale: CGFloat = 3
+    var alignment: Alignment = .center
 
     @State private var logo: PreparedLogo?
-    @Environment(\.onFocusPill) private var onPill
+    @Environment(\.onAccent) private var onAccent
+
+    init(channel: Channel, size: CGSize = CGSize(width: 160, height: 64), alignment: Alignment = .center) {
+        self.channel = channel
+        self.size = size
+        self.alignment = alignment
+        _logo = State(initialValue: channel.logoURL.flatMap { LogoCache.shared.cached($0) })
+    }
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size.height * 0.2, style: .continuous)
-                .fill(!showsTile ? Color.clear : logo?.tile.background ?? (onPill ? Theme.Palette.onFocus.opacity(0.08) : Color.white.opacity(0.1)))
-            if let logo {
-                Image(uiImage: logo.image)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .padding(.horizontal, size.width * 0.12)
-                    .padding(.vertical, size.height * 0.14)
-            } else {
-                Text(initials)
-                    .font(.system(size: size.height * 0.34, weight: .bold))
-                    .foregroundStyle(onPill ? Theme.Palette.onFocusSecondary : Theme.Palette.textSecondary)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                    .padding(6)
-            }
+        Group {
+            if let logo { picture(logo) } else { name }
         }
-        .frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: size.height * 0.2, style: .continuous))
+        .frame(width: size.width, height: size.height, alignment: alignment)
         .task(id: channel.logoURL) {
             guard let url = channel.logoURL else { logo = nil; return }
-            if let cached = LogoCache.shared.cached(url) { logo = cached; onLoaded?(cached); return }
-            if let loaded = await LogoCache.shared.logo(for: url) {
-                logo = loaded
-                onLoaded?(loaded)
-            }
+            logo = await LogoCache.shared.logo(for: url)
         }
         .accessibilityHidden(true)
     }
 
-    private var initials: String {
-        let name = SearchNormalizer.stripProviderPrefix(channel.name)
-        let words = name.split(separator: " ").prefix(2)
-        let text = words.compactMap { $0.first.map(String.init) }.joined()
-        return text.isEmpty ? "•" : text.uppercased()
+    @ViewBuilder private func picture(_ logo: PreparedLogo) -> some View {
+        let fitted = fit(logo.image)
+        if logo.isTinted {
+            Image(uiImage: logo.image).renderingMode(.template).resizable().interpolation(.high)
+                .frame(width: fitted.width, height: fitted.height)
+                .foregroundStyle(onAccent ? Theme.Palette.onAccent : Theme.Palette.textPrimary)
+        } else {
+            let image = Image(uiImage: logo.image).resizable().interpolation(.high)
+            switch logo.tile {
+            case .solid:
+                image.frame(width: fitted.width, height: fitted.height)
+                    .clipShape(RoundedRectangle(cornerRadius: min(16, fitted.height * 0.12)))
+            case .dark:
+                image.frame(width: fitted.width, height: fitted.height)
+            case .light:
+                image.frame(width: fitted.width * 0.84, height: fitted.height * 0.84)
+                    .padding(.horizontal, fitted.width * 0.08).padding(.vertical, fitted.height * 0.08)
+                    .background(RoundedRectangle(cornerRadius: min(16, fitted.height * 0.12)).fill(Theme.Palette.textPrimary))
+            }
+        }
     }
+
+    private func fit(_ image: UIImage) -> CGSize {
+        let pixels = CGSize(width: max(1, image.size.width * image.scale), height: max(1, image.size.height * image.scale))
+        let scale = min(size.width / pixels.width, size.height / pixels.height, maxUpscale)
+        return CGSize(width: pixels.width * scale, height: pixels.height * scale)
+    }
+
+    private var name: some View {
+        Text(ChannelNameCleaner.clean(channel.name))
+            .font(Theme.Typeface.title(min(size.height * 0.5, 150)))
+            .foregroundStyle(onAccent ? Theme.Palette.onAccent : Theme.Palette.textPrimary)
+            .multilineTextAlignment(alignment == .leading ? .leading : .center)
+            .lineLimit(2)
+            .minimumScaleFactor(0.3)
+            .frame(width: size.width, height: size.height, alignment: alignment)
+    }
+}
+
+/// Programme sans image : logo de la chaîne centré sur la couleur de la chaîne.
+struct ChannelPlate: View {
+    let channel: Channel
+    let size: CGSize
+
+    var body: some View {
+        ZStack {
+            Color(ChannelColor.color(for: channel.name))
+            ChannelLogoView(channel: channel, size: CGSize(width: size.width * 0.62, height: size.height * 0.46))
+        }
+        .frame(width: size.width, height: size.height)
+        // Dans une ligne ou une carte sélectionnée, le visuel garde ses couleurs.
+        .environment(\.onAccent, false)
+    }
+}
+
+/// Visuel d'un programme : son image (guide XMLTV), lumineuse et à angles droits, sinon la
+/// couleur et le logo de la chaîne, aux mêmes dimensions.
+struct ProgrammeVisual: View {
+    let channel: Channel
+    let programme: Programme?
+    let size: CGSize
+
+    @State private var artwork: UIImage?
+
+    init(channel: Channel, programme: Programme?, size: CGSize) {
+        self.channel = channel
+        self.programme = programme
+        self.size = size
+        // Image déjà en mémoire : affichée tout de suite, sans passer par le logo.
+        _artwork = State(initialValue: programme?.imageURL.flatMap { ArtworkCache.shared.cached($0, maxPixel: Self.maxPixel(size)) })
+    }
+
+    var body: some View {
+        ZStack {
+            if let artwork {
+                Image(uiImage: artwork).resizable().interpolation(.high).scaledToFill()
+                    .frame(width: size.width, height: size.height).clipped()
+            } else {
+                ChannelPlate(channel: channel, size: size)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .task(id: programme?.imageURL) {
+            guard let url = programme?.imageURL else { artwork = nil; return }
+            let image = await ArtworkCache.shared.image(for: url, maxPixel: Self.maxPixel(size))
+            if !Task.isCancelled { artwork = image }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Deux tailles en mémoire : cartes et grands visuels.
+    static func maxPixel(_ size: CGSize) -> CGFloat { size.width > 500 ? 1920 : 900 }
 }

@@ -197,108 +197,71 @@ struct VODPlayerOverlay: View {
                 .accessibilityIdentifier("vod-player")
             SubtitleLayer(cues: controller.cues, raised: controller.chromeVisible)
             if controller.phase == .loading || (controller.isBuffering && controller.scrubTarget == nil) {
-                ProgressView().tint(.white).scaleEffect(1.6)
+                ProgressView().tint(Theme.Palette.textPrimary).scaleEffect(1.6)
             }
             if controller.chromeVisible || controller.isPaused || controller.scrubTarget != nil {
                 VODChrome(controller: controller)
                     .transition(.opacity)
             }
-            if let toast = controller.toast {
-                VStack {
-                    Text(toast).font(Theme.Typeface.label(26)).foregroundStyle(.white)
-                        .padding(.horizontal, 26).padding(.vertical, 12)
-                        .background(Capsule().fill(Color.black.opacity(0.55)))
-                    Spacer()
-                }
-                .padding(.top, 60)
-            }
+            if let toast = controller.toast { PlayerToast(text: toast) }
             if controller.panel == .tracks {
-                HStack {
-                    Spacer()
-                    VODTracksPanel(controller: controller)
-                }
-                .transition(.move(edge: .trailing))
+                VODTracksPanel(controller: controller)
+                    .transition(.move(edge: .trailing))
             }
             if let countdown = controller.nextCountdown, let next = controller.nextItem {
                 VODNextCard(controller: controller, next: next, countdown: countdown)
             }
             if case .failed(let message) = controller.phase {
-                VODFailureCard(message: message, retry: { controller.retry() }, close: close)
+                PlayerFailure(message: message) {
+                    Button("Réessayer") { controller.retry() }
+                    Button("Fermer", action: close)
+                }
             }
         }
         .animation(Theme.Motion.standard, value: controller.chromeVisible)
-        .animation(Theme.Motion.panel, value: controller.panel)
+        .animation(Theme.Motion.standard, value: controller.panel)
         .ignoresSafeArea()
     }
 }
 
+/// Bandeau du bas, comme dans le lecteur du direct : épisode et état, titre, progression.
 private struct VODChrome: View {
     let controller: VODPlayerController
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer()
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .lastTextBaseline, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(controller.item.title).font(Theme.Typeface.display(46)).foregroundStyle(.white).lineLimit(1)
-                        if let subtitle = controller.item.subtitle {
-                            Text(subtitle).font(Theme.Typeface.label(26)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
+        PlayerPanel {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 20) {
+                        DottedLine(parts: [controller.item.subtitle, state].compactMap { $0 })
+                        Spacer(minLength: 20)
+                        if let end = controller.endTime {
+                            Text("Fin à \(end.clockText)").font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary).fixedSize()
                         }
                     }
-                    Spacer()
-                    if let rate = controller.shuttleRate {
-                        Label("×\(Int(abs(rate) / 10))", systemImage: rate > 0 ? "forward.fill" : "backward.fill")
-                            .font(Theme.Typeface.label(28)).foregroundStyle(.white)
-                    } else if controller.isPaused {
-                        Image(systemName: "pause.fill").font(.system(size: 40, weight: .semibold)).foregroundStyle(.white)
-                    }
-                }
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    VStack(spacing: 10) {
-                        VODProgressBar(position: controller.displayedPosition, duration: controller.duration,
-                                       scrubbing: controller.scrubTarget != nil)
-                        HStack {
-                            Text(VODFormat.clock(controller.displayedPosition))
-                            Spacer()
-                            if let end = controller.endTime {
-                                Text("Fin à \(end.clockText)").foregroundStyle(Theme.Palette.textSecondary)
-                                Spacer()
-                            }
-                            Text(controller.duration > 0 ? "−" + VODFormat.clock(controller.duration - controller.displayedPosition) : "")
+                    .frame(height: 44)
+                    PlayerTitle(text: controller.item.title, width: 1760)
+                    HStack(spacing: 32) {
+                        Text(VODFormat.clock(controller.displayedPosition))
+                        ProgressLine(progress: controller.duration > 0 ? controller.displayedPosition / controller.duration : 0,
+                                     knob: controller.scrubTarget != nil ? 36 : 30)
+                        if controller.duration > 0 {
+                            Text("−" + VODFormat.clock(controller.duration - controller.displayedPosition))
                         }
-                        .font(Theme.Typeface.time(24)).foregroundStyle(.white)
                     }
+                    .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textPrimary)
+                    .frame(height: 36).padding(.top, 16)
                 }
-                Text("◀ ▶ : 10 s · maintenir : avance rapide · ▼ : audio et sous-titres")
-                    .font(Theme.Typeface.caption(19)).foregroundStyle(Theme.Palette.textTertiary)
             }
-            .padding(.horizontal, 90)
-            .padding(.bottom, 60)
-            .padding(.top, 140)
-            .background(LinearGradient(colors: [.clear, Color.black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
+            Text("◀ ▶ : 10 s · maintenir : avance rapide · ▼ : audio et sous-titres")
+                .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary).padding(.top, 20)
         }
         .allowsHitTesting(false)
     }
-}
 
-private struct VODProgressBar: View {
-    let position: Double
-    let duration: Double
-    let scrubbing: Bool
-
-    var body: some View {
-        GeometryReader { proxy in
-            let fraction = duration > 0 ? min(1, max(0, position / duration)) : 0
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.22))
-                Capsule().fill(Theme.Palette.ember).frame(width: max(8, proxy.size.width * fraction))
-                Circle().fill(.white)
-                    .frame(width: scrubbing ? 26 : 18, height: scrubbing ? 26 : 18)
-                    .offset(x: proxy.size.width * fraction - (scrubbing ? 13 : 9))
-            }
-        }
-        .frame(height: 8)
+    private var state: String {
+        if let rate = controller.shuttleRate { return (rate > 0 ? "Avance" : "Retour") + " ×\(Int(abs(rate) / 10))" }
+        return controller.isPaused ? "En pause" : "Lecture"
     }
 }
 
@@ -315,7 +278,7 @@ private struct SubtitleLayer: View {
                     switch cue.body {
                     case .text(let text, let italic):
                         Text(text)
-                            .font(.system(size: 46, weight: .semibold))
+                            .font(Theme.Typeface.font(.semibold, 46))
                             .italic(italic)
                             .multilineTextAlignment(.center)
                             .foregroundStyle(.white)
@@ -323,7 +286,7 @@ private struct SubtitleLayer: View {
                             .shadow(color: .black.opacity(0.8), radius: 6, y: 2)
                             .frame(maxWidth: geo.size.width * 0.85)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: cue.top ? .top : .bottom)
-                            .padding(.bottom, cue.top ? 0 : geo.size.height * (raised ? 0.3 : 0.08))
+                            .padding(.bottom, cue.top ? 0 : geo.size.height * (raised ? 0.34 : 0.08))
                             .padding(.top, cue.top ? geo.size.height * 0.06 : 0)
                     case .image(let image, let rect, let canvas):
                         let cw = canvas.width > 0 ? canvas.width : 1920
@@ -331,10 +294,13 @@ private struct SubtitleLayer: View {
                         let scale = min(geo.size.width / cw, geo.size.height / ch)
                         let ox = (geo.size.width - cw * scale) / 2
                         let oy = (geo.size.height - ch * scale) / 2
+                        let height = rect.height * scale
+                        let y = oy + rect.midY * scale
                         Image(decorative: image, scale: 1)
                             .resizable()
-                            .frame(width: rect.width * scale, height: rect.height * scale)
-                            .position(x: ox + rect.midX * scale, y: oy + rect.midY * scale)
+                            .frame(width: rect.width * scale, height: height)
+                            // Bandeau affiché : l'image remonte juste au-dessus.
+                            .position(x: ox + rect.midX * scale, y: raised ? min(y, geo.size.height * 0.66 - height / 2) : y)
                     }
                 }
             }
@@ -348,37 +314,26 @@ private struct VODTracksPanel: View {
     let controller: VODPlayerController
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Audio").sectionHeader().padding(.leading, 8)
-                if controller.audioTracks.isEmpty {
-                    Text("Piste unique").font(Theme.Typeface.body(22)).foregroundStyle(Theme.Palette.textTertiary).padding(.leading, 8)
+        SidePanel(edge: .trailing, width: 800) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    PanelSection(title: "Audio")
+                    if controller.audioTracks.isEmpty {
+                        Text("Piste unique").font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textSecondary).padding(.leading, 28)
+                    }
+                    ForEach(controller.audioTracks) { track in
+                        TrackRow(title: track.title, isSelected: track.isSelected) { controller.selectAudio(track.id) }
+                    }
+                    PanelSection(title: "Sous-titres").padding(.top, 40)
+                    TrackRow(title: "Désactivés", isSelected: !controller.subtitleTracks.contains(where: \.isSelected)) { controller.selectSubtitle(nil) }
+                    ForEach(controller.subtitleTracks) { track in
+                        TrackRow(title: track.title, isSelected: track.isSelected) { controller.selectSubtitle(track.id) }
+                    }
                 }
-                ForEach(controller.audioTracks) { track in
-                    row(track.title, selected: track.isSelected) { controller.selectAudio(track.id) }
-                }
-                Text("Sous-titres").sectionHeader().padding(.leading, 8).padding(.top, 20)
-                row("Désactivés", selected: !controller.subtitleTracks.contains(where: \.isSelected)) { controller.selectSubtitle(nil) }
-                ForEach(controller.subtitleTracks) { track in
-                    row(track.title, selected: track.isSelected) { controller.selectSubtitle(track.id) }
-                }
+                .padding(.bottom, Theme.Metrics.safeVertical)
             }
-            .padding(30)
+            .scrollIndicators(.hidden)
         }
-        .frame(width: 560)
-        .frame(maxHeight: .infinity)
-        .background(Theme.Palette.night.opacity(0.92))
-    }
-
-    private func row(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: "checkmark").font(.system(size: 20, weight: .bold)).opacity(selected ? 1 : 0).primaryText()
-                Text(title).font(Theme.Typeface.label(23)).lineLimit(1).primaryText()
-                Spacer(minLength: 0)
-            }
-        }
-        .buttonStyle(GlassRowButtonStyle(isSelected: selected, horizontalPadding: 18, verticalPadding: 12))
     }
 }
 
@@ -388,55 +343,21 @@ private struct VODNextCard: View {
     let countdown: Int
 
     var body: some View {
-        VStack {
-            Spacer()
-            HStack {
-                Spacer()
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Épisode suivant dans \(countdown) s").sectionHeader()
-                    Text(next.subtitle ?? next.title).font(Theme.Typeface.title(32)).foregroundStyle(.white).lineLimit(2)
-                    HStack(spacing: 18) {
-                        Button { controller.playNext() } label: {
-                            Label("Lire maintenant", systemImage: "play.fill").font(Theme.Typeface.label(24)).primaryText()
-                        }
-                        .buttonStyle(GlassRowButtonStyle(cornerRadius: 34, horizontalPadding: 28, verticalPadding: 12))
-                        .fixedSize()
-                        Button { controller.cancelNext() } label: {
-                            Text("Fermer").font(Theme.Typeface.label(24)).primaryText()
-                        }
-                        .buttonStyle(GlassRowButtonStyle(cornerRadius: 34, horizontalPadding: 28, verticalPadding: 12))
-                        .fixedSize()
-                    }
-                }
-                .padding(34)
-                .frame(width: 640, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.Palette.night.opacity(0.92)))
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Épisode suivant dans \(countdown) s").font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary)
+            Text(next.subtitle ?? next.title).font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary).lineLimit(2)
+            HStack(spacing: 16) {
+                Button { controller.playNext() } label: { Label("Lire maintenant", systemImage: "play.fill") }
+                Button("Fermer") { controller.cancelNext() }
             }
+            .buttonStyle(ActionButtonStyle())
+            .padding(.top, 20)
         }
-        .padding(70)
-    }
-}
-
-private struct VODFailureCard: View {
-    let message: String
-    let retry: () -> Void
-    let close: () -> Void
-
-    var body: some View {
-        VStack(spacing: 26) {
-            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 60)).foregroundStyle(Theme.Palette.ember)
-            Text(message).font(Theme.Typeface.title(34)).foregroundStyle(.white).multilineTextAlignment(.center)
-                .frame(maxWidth: 1100)
-            HStack(spacing: 24) {
-                Button(action: retry) { Label("Réessayer", systemImage: "arrow.clockwise").font(Theme.Typeface.label(25)).primaryText() }
-                    .buttonStyle(GlassRowButtonStyle(cornerRadius: 36, horizontalPadding: 32, verticalPadding: 14))
-                    .fixedSize()
-                Button(action: close) { Text("Fermer").font(Theme.Typeface.label(25)).primaryText() }
-                    .buttonStyle(GlassRowButtonStyle(cornerRadius: 36, horizontalPadding: 32, verticalPadding: 14))
-                    .fixedSize()
-            }
-        }
-        .padding(60)
-        .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Theme.Palette.night.opacity(0.92)))
+        .padding(40)
+        .frame(width: 800, alignment: .leading)
+        .background(Theme.Palette.background)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .padding(.trailing, Theme.Metrics.safeHorizontal)
+        .padding(.bottom, Theme.Metrics.safeVertical)
     }
 }

@@ -57,13 +57,25 @@ final class DemoXtreamHTTPClient: HTTPClient {
     ]
 
     static let titles = ["Le Journal", "Grand Format", "La Nuit des Étoiles", "Magazine du Soir", "Match en direct",
-                         "Documentaire : Les Marées", "Film : Le Phare", "Dessins animés", "Météo", "Débat"]
+                         "Documentaire : Les Marées", "Film : Le Phare", "Dessins animés", "Météo", "Débat",
+                         "Les Grandes Traversées : de la mer du Nord aux îles Lofoten"]
 
     /// Images des programmes et des films ; les titres absents montrent les replis sans image.
     static let artwork: [String: String] = [
         "Le Journal": "info", "Grand Format": "mont", "La Nuit des Étoiles": "etoiles", "Match en direct": "stade",
         "Documentaire : Les Marées": "foret", "Film : Le Phare": "phare",
     ]
+
+    /// Programmes de durées variées (30 à 90 min), de -6 h à +12 h environ, un en cours.
+    static func slots(channel id: Int) -> [(index: Int, start: Int, stop: Int, title: String)] {
+        let minutes = [60, 30, 90, 45, 75]
+        var start = Int(Date().timeIntervalSince1970) / 3600 * 3600 - 6 * 3600
+        return (0..<18).map { index in
+            let stop = start + minutes[(id + index) % minutes.count] * 60
+            defer { start = stop }
+            return (index, start, stop, titles[(id + index) % titles.count])
+        }
+    }
 
     static func imageURL(_ name: String) -> String { "http://demo.minuit.invalid/\(name)" }
 
@@ -91,10 +103,10 @@ final class DemoXtreamHTTPClient: HTTPClient {
         case "get_live_streams": return json(Self.streamsJSON())
         case "get_short_epg", "get_simple_data_table": return json(Self.epgJSON(streamID: streamID ?? 0))
         case "get_vod_categories", "get_series_categories":
-            return json(#"[{"category_id":"60","category_name":"Démonstration","parent_id":0}]"#)
+            return json(#"[{"category_id":"60","category_name":"Démonstration","parent_id":0},{"category_id":"61","category_name":"Cinéma d'aventure","parent_id":0}]"#)
         case "get_vod_streams": return json(Self.moviesJSON)
         case "get_vod_info":
-            return json(#"{"info":{"plot":"Deux sœurs traversent le désert à pied pour retrouver l’observatoire de leur enfance.","genre":"Aventure","duration_secs":6720,"backdrop_path":["http://demo.minuit.invalid/demo-art-etoiles.jpg"]},"movie_data":{"container_extension":"mp4"}}"#)
+            return json(#"{"info":{"plot":"Deux sœurs traversent le désert à pied pour retrouver l’observatoire de leur enfance.","genre":"Aventure","director":"Louise Vernay","cast":"Alice Sorel, Marc Delmas","duration_secs":6720,"backdrop_path":["http://demo.minuit.invalid/demo-art-etoiles.jpg"]},"movie_data":{"container_extension":"mp4"}}"#)
         case "get_series": return json(Self.seriesJSON)
         case "get_series_info": return json(Self.seriesInfoJSON)
         default: return HTTPResponse(statusCode: 404, body: Data())
@@ -102,11 +114,18 @@ final class DemoXtreamHTTPClient: HTTPClient {
     }
 
     // Films et séries inventés ; « Marées d'hiver » n'a pas d'affiche (repli avec titre).
-    static let moviesJSON = #"""
-    [{"stream_id":9001,"name":"Le Phare (2019)","stream_type":"movie","category_id":"60","container_extension":"mp4","added":"1700000300","rating":"7.2","stream_icon":"http://demo.minuit.invalid/demo-art-phare.jpg"},
-     {"stream_id":9002,"name":"Marées d'hiver","stream_type":"movie","category_id":"60","container_extension":"mp4","added":"1700000200"},
-     {"stream_id":9003,"name":"La Nuit des Étoiles","stream_type":"movie","category_id":"60","container_extension":"mkv","added":"1700000100","stream_icon":"http://demo.minuit.invalid/demo-art-etoiles.jpg"}]
-    """#
+    static let moviesJSON: String = {
+        let movies: [(name: String, art: String?)] = [
+            ("Le Phare (2019)", "phare"), ("Marées d'hiver", nil), ("La Nuit des Étoiles", "etoiles"), ("Haute Neige", "mont"),
+            ("Sous la canopée", "foret"), ("La Mélancolie des petites gares de campagne", nil), ("Cap Sud", "phare"),
+            ("Le Dernier Quai", "stade"), ("Les Silences", "foret"),
+        ]
+        return "[" + movies.enumerated().map { index, movie in
+            "{\"stream_id\":\(9001 + index),\"name\":\"\(movie.name)\",\"stream_type\":\"movie\",\"category_id\":\"\(60 + index % 2)\","
+            + "\"container_extension\":\"mp4\",\"added\":\"\(1_700_000_300 - index)\",\"rating\":\"7.2\","
+            + "\"stream_icon\":\"\(movie.art.map { imageURL("demo-art-\($0).jpg") } ?? "")\"}"
+        }.joined(separator: ",") + "]"
+    }()
 
     static let seriesJSON = #"""
     [{"series_id":77,"name":"L'Île (2021)","category_id":"60","cover":"http://demo.minuit.invalid/demo-art-mont.jpg","backdrop_path":["http://demo.minuit.invalid/demo-art-mont.jpg"],"plot":"Série de démonstration.","last_modified":"1700000400"}]
@@ -150,34 +169,24 @@ final class DemoXtreamHTTPClient: HTTPClient {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyyMMddHHmmss '+0000'"
-        let now = Int(Date().timeIntervalSince1970)
-        let base = now - now % 3600
         var body = ""
         for channel in channels {
-            for slot in -6..<12 {
-                let title = titles[abs(channel.id + slot) % titles.count]
-                let start = Date(timeIntervalSince1970: Double(base + slot * 3600))
-                let icon = artwork[title].map { "<icon src=\"\(imageURL("demo-art-\($0).jpg"))\"/>" } ?? ""
-                body += "<programme channel=\"demo.\(channel.id)\" start=\"\(formatter.string(from: start))\" "
-                    + "stop=\"\(formatter.string(from: start.addingTimeInterval(3600)))\"><title>\(title)</title><desc>\(summary)</desc>\(icon)</programme>"
+            for slot in slots(channel: channel.id) {
+                let icon = artwork[slot.title].map { "<icon src=\"\(imageURL("demo-art-\($0).jpg"))\"/>" } ?? ""
+                body += "<programme channel=\"demo.\(channel.id)\" start=\"\(formatter.string(from: Date(timeIntervalSince1970: Double(slot.start))))\" "
+                    + "stop=\"\(formatter.string(from: Date(timeIntervalSince1970: Double(slot.stop))))\"><title>\(slot.title)</title><desc>\(summary)</desc>"
+                    + "<category>Documentaire</category>\(icon)</programme>"
             }
         }
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv>\(body)</tv>"
     }
 
-    /// Programmes d'une heure (alignés sur l'heure pleine), de -6 h à +12 h.
     static func epgJSON(streamID: Int) -> String {
-        let hour = 3600
         let now = Int(Date().timeIntervalSince1970)
-        let base = now - now % hour
-        var items: [String] = []
-        for slot in -6..<12 {
-            let start = base + slot * hour
-            let title = titles[abs(streamID + slot) % titles.count]
-            let encoded = Data(title.utf8).base64EncodedString()
-            let summary = Data(Self.summary.utf8).base64EncodedString()
-            items.append("{\"id\":\"\(slot)\",\"title\":\"\(encoded)\",\"description\":\"\(summary)\","
-                         + "\"start_timestamp\":\"\(start)\",\"stop_timestamp\":\"\(start + hour)\",\"has_archive\":\(slot < 0 ? 1 : 0)}")
+        let summary = Data(Self.summary.utf8).base64EncodedString()
+        let items = slots(channel: streamID).map { slot in
+            "{\"id\":\"\(slot.index)\",\"title\":\"\(Data(slot.title.utf8).base64EncodedString())\",\"description\":\"\(summary)\","
+            + "\"start_timestamp\":\"\(slot.start)\",\"stop_timestamp\":\"\(slot.stop)\",\"has_archive\":\(slot.stop <= now ? 1 : 0)}"
         }
         return "{\"epg_listings\":[" + items.joined(separator: ",") + "]}"
     }
