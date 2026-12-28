@@ -122,6 +122,9 @@ workflows:
     scripts:
       - name: Jeton GitHub valide
         script: sh scripts/check-github-token.sh
+      - name: Tests MinuitCore (swift test)
+        # Un échec est publié avec les captures ; il ne les empêche pas.
+        script: swift test > core-tests.log 2>&1 || true
       - name: XcodeGen
         script: |
           brew install xcodegen
@@ -151,6 +154,7 @@ workflows:
           sh scripts/publish-captures.sh
           exit $STATUS
     artifacts:
+      - core-tests.log
       - build.log
       - ui-tests.log
       - shots/blocages.txt
