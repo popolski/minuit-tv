@@ -51,6 +51,7 @@ final class DemoXtreamHTTPClient: HTTPClient {
         .init(id: 202, name: "Météo Nuit", category: "2", archiveDays: 0),
         .init(id: 301, name: "Stade 4K", category: "3", archiveDays: 1, logo: "stade"),
         .init(id: 302, name: "Arena Sport HD", category: "3", archiveDays: 0, logo: "arena"),
+        .init(id: 303, name: "Grand Court", category: "3", archiveDays: 0),
         .init(id: 401, name: "Ciné Étoile FHD", category: "4", archiveDays: 7, logo: "etoile"),
         .init(id: 402, name: "Classiques", category: "4", archiveDays: 0),
         .init(id: 501, name: "Petit Phare", category: "5", archiveDays: 0),

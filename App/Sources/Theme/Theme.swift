@@ -228,6 +228,8 @@ enum TitleFitter {
         var result = Fit(size: minSize, lines: [text])
         while true {
             let font = Theme.Typeface.uiFont(.extrabold, candidate)
+            // Un titre réduit gagne des lignes, dans la même hauteur.
+            let allowed = max(maxLines, Int(CGFloat(maxLines) * size / candidate))
             var lines: [String] = []
             var widestWord: CGFloat = 0
             for word in words {
@@ -238,13 +240,13 @@ enum TitleFitter {
                     lines.append(word)
                 }
             }
-            if widestWord <= width, lines.count <= maxLines {
+            if widestWord <= width, lines.count <= allowed {
                 result = Fit(size: candidate, lines: lines)
                 break
             }
             if candidate <= minSize {
                 // Encore trop long : la dernière ligne garde le reste, tronqué par la vue.
-                let head = lines.prefix(max(0, maxLines - 1))
+                let head = lines.prefix(max(0, allowed - 1))
                 result = Fit(size: candidate, lines: head + [lines.dropFirst(head.count).joined(separator: " ")])
                 break
             }
@@ -401,7 +403,8 @@ private struct SelectionFrame: ViewModifier {
                         .lineLimit(1).minimumScaleFactor(0.75)
                         .padding(.horizontal, 14)
                         .frame(maxWidth: .infinity).frame(height: 64)
-                        .background(Theme.Palette.accent)
+                        // Sans déborder dans la marge de l'écran, au bord gauche d'une grille.
+                        .background(Theme.Palette.accent, ignoresSafeAreaEdges: [])
                 }
             }
             .overlay { if isFocused { Rectangle().strokeBorder(Theme.Palette.accent, lineWidth: 6) } }
@@ -427,14 +430,14 @@ struct ProgressLine: View {
         GeometryReader { proxy in
             let position = proxy.size.width * min(1, max(0, progress))
             ZStack(alignment: .leading) {
-                Capsule().fill(onAccent ? Color.white.opacity(0.4) : Theme.Palette.separator)
-                Capsule().fill(onAccent ? Color.white : Theme.Palette.textPrimary).frame(width: max(height, position))
+                Capsule().fill(onAccent ? Color.white.opacity(0.4) : Theme.Palette.separator).frame(height: height)
+                Capsule().fill(onAccent ? Color.white : Theme.Palette.textPrimary)
+                    .frame(width: max(height, position), height: height)
                 if knob > 0 {
                     Circle().fill(Theme.Palette.textPrimary).frame(width: knob, height: knob)
                         .offset(x: min(proxy.size.width - knob, max(0, position - knob / 2)))
                 }
             }
-            .frame(height: height)
             .frame(maxHeight: .infinity)
         }
         .frame(height: max(height, knob))

@@ -63,10 +63,10 @@ struct HomeView: View {
                 .scrollTargetLayout()
             }
             .contentMargins(.top, 26, for: .scrollContent)
-            .contentMargins(.bottom, Theme.Metrics.safeVertical, for: .scrollContent)
             // Chaque rangée s'arrête à la même place, son titre toujours visible.
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
+            .padding(.bottom, 54)
         }
         .onExitCommand { backToTopBar() }
     }
