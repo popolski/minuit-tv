@@ -1,0 +1,518 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "B9B87D52-4B7C-44F3-86BF-DCAD49E4358A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02a-menu-deplie_0_9BBD3509-1656-4B93-86F5-3512DBA5C093.png",
+        "timestamp" : 1798449270.279
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testBackNavigationReachesMenu()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testBackNavigationReachesMenu"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "10D50B5C-BA6D-43C7-89CE-6D05D06EE03C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "12-diagnostics_0_AB8E28FA-93AC-423C-A33B-B94D4A38198C.png",
+        "timestamp" : 1798449322.87
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testDiagnosticsLayout()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testDiagnosticsLayout"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "10E3F36D-173E-490C-B040-DE419095677C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "18-guide_0_F565A48B-9562-490B-8208-AB8CD50FD474.png",
+        "timestamp" : 1798449337.49
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testGuideLayout()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testGuideLayout"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "184D5718-CCE0-47A7-8CD9-94EBC1E1A264.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "01-lancement_0_53262A41-2D21-401E-9EF0-7FF87C507097.png",
+        "timestamp" : 1798449344.858
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testLaunchLandsOnMenu()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testLaunchLandsOnMenu"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "27B271D2-4D4D-4FF6-BBA6-251549DC3929.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "23-pistes-film_0_474C85B7-F931-44E3-BBBC-C8E37D3EFF3C.png",
+        "timestamp" : 1798449374.608
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "2FCFDAAC-7656-4506-94E7-56BA3BF9A995.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "22-lecteur-film_0_CBF7A5C9-CB82-4A26-81E6-BBC1190519BB.png",
+        "timestamp" : 1798449371.738
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "71E03713-B457-47B7-ADDF-76920D833503.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "21-fiche-film_0_0AB98A0F-DEEE-4585-8450-3780EA5AEF04.png",
+        "timestamp" : 1798449365.313
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "E9C44ABD-7672-41E3-B158-45A406D7AEEE.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "20c-films-sans-affiche_0_FC9A73A5-F468-4884-881E-ABEE897B4009.png",
+        "timestamp" : 1798449362.093
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "693D316B-6BD8-4988-B185-32BBC4DF54A4.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "20b-films-affiche_0_8F92D106-937D-4006-B5B6-47AAD79FDBAC.png",
+        "timestamp" : 1798449358.24
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "3C171640-DE27-4905-978C-B3E1D07C9C3D.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "20-films_0_77388351-0F9B-4798-BF0B-F66DE272871D.png",
+        "timestamp" : 1798449354.951
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testMoviesDetailAndPlayback()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testMoviesDetailAndPlayback"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "99B38352-0549-48F8-B130-6DF6D9E1F398.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "17-affiche-4_0_61BD2E27-F133-4673-B98D-58E4D7984BE8.png",
+        "timestamp" : 1798449403.441
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "7B39C451-B27B-4501-8A82-6FA210B0391E.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "17-affiche-3_0_3C11665B-863B-4C7E-926B-F9744192E101.png",
+        "timestamp" : 1798449400.297
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "0A3CA19E-9CC5-48EE-BE38-DC5F9AA77524.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "17-affiche-2_0_84F88E07-48E5-4D11-AE81-98F8060DA856.png",
+        "timestamp" : 1798449397.138
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "B50E6825-6CD3-443E-8BA2-176EEF829428.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "17-affiche-1_0_E6587AF2-4440-4F63-A6DB-8631074AD0DD.png",
+        "timestamp" : 1798449394.015
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "0A3326E6-AF44-41BF-BA4E-9DBA7F05541E.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "16-a-l-antenne_0_2F7D8705-C42E-4697-940B-09CF90DFFE07.png",
+        "timestamp" : 1798449390.855
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testOnAirGrid()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testOnAirGrid"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "BCAD5FF1-78A4-4749-B8B9-E3658492736A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "05-retour-liste_0_F536B7C7-F273-4A44-8981-2CB2F7AD09D1.png",
+        "timestamp" : 1798449434.443
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "539C288D-23CF-4A7F-ADDE-D75F249FFBB7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "04-commandes_0_15A1A76F-B50E-414E-9AD6-5AEA6D3C9782.png",
+        "timestamp" : 1798449424.905
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "4B66A936-0C4C-428C-9E4F-271474EF74F0.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "03-lecteur_0_C5B50F64-3D51-4050-9030-CD3C3DE5FDE7.png",
+        "timestamp" : 1798449421.742
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "2AD5DFB8-BFAA-4B16-8EE1-ADD3252E2383.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02-liste_0_15CA0A36-A345-4BFA-BE2B-690647443636.png",
+        "timestamp" : 1798449414.582
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "607C3655-05E3-44CA-B58B-C080D2EA555C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02a-menu-deplie_0_AE4D2FF1-9366-49E4-8D37-2F774B088C3B.png",
+        "timestamp" : 1798449412.534
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testOpenChannelAndUseControls()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testOpenChannelAndUseControls"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "85A87CA8-8364-4A3B-B435-2CE6038FC46B.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "15-retour-apres-plein-ecran_0_98893861-4B57-4ED1-A46D-6A5A2FCFC8F6.png",
+        "timestamp" : 1798449457.879
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "29C7833E-1592-4AB0-ACE0-CB912B572A8B.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "14-plein-ecran-depuis-apercu_0_589A28FB-19DD-4071-B3C9-24BB3C9F097A.png",
+        "timestamp" : 1798449453.691
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "E4509CE4-811E-4FE4-885F-15313804C8D6.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "13-apercu_0_CB0F021D-7D4A-4C18-9F4D-E763C90E506F.png",
+        "timestamp" : 1798449450.607
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "D332F279-4A80-494A-9486-CB27BC60DA1E.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02a-menu-deplie_0_EEA88643-5313-48C6-B5EF-5D85D5CFB33C.png",
+        "timestamp" : 1798449442.726
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testPreviewThenFullScreen()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testPreviewThenFullScreen"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "CC184566-A8BD-452E-80C1-081C613F6990.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "11-replay-transport_0_6AAC4E7F-25BC-4D76-B160-534E45845893.png",
+        "timestamp" : 1798449489.401
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "0136DEDA-D470-4B66-AD6B-4422B1CA86AD.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "10-replay_0_332C0AB1-C860-4520-9FD1-2D1AF1BB6C0E.png",
+        "timestamp" : 1798449487.081
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "45097D62-D8DA-4E0E-B054-F8ACBDDE74CF.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "09-panneau-programmes_0_8ED04E19-C638-4D90-B999-25982BC780B3.png",
+        "timestamp" : 1798449478.257
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "F0192DCF-2B06-48E8-964F-669D132D205D.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02a-menu-deplie_0_4C5FF593-6B29-4FB2-B7AF-D7B3B2E13B2E.png",
+        "timestamp" : 1798449467.255
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testReplayFromProgrammePanel()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testReplayFromProgrammePanel"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "2EE79334-2BBA-4972-9BBA-1F0D6FAE7552.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.31.jpeg",
+        "timestamp" : 1798449511.163
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "CB362D16-7965-4C4D-8953-E9C82C258DC3.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.30.jpeg",
+        "timestamp" : 1798449510.297
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "AC35938B-BCC8-41D7-A70B-393F2799B186.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.29.jpeg",
+        "timestamp" : 1798449509.531
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "556C2B14-B3CD-423A-9783-97C7E480270E.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.28.jpeg",
+        "timestamp" : 1798449508.615
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "1884CADE-55DB-4769-B6AA-05B3DAD8A75B.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.27.jpeg",
+        "timestamp" : 1798449507.775
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "B3558401-6028-4FB9-A945-B9D08FC3FAA8.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.26.jpeg",
+        "timestamp" : 1798449506.696
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "DCC87CA8-EE7D-409D-9A3E-27AF95DCA76C.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.25.jpeg",
+        "timestamp" : 1798449505.768
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "6774E22E-276D-4938-A0D7-9177231EF88C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "24-series_0_6BCEE406-658E-418E-BB1A-15E2E8B91F60.png",
+        "timestamp" : 1798449505.334
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "41068667-239E-4319-B119-549269FE4AE9.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.21.jpeg",
+        "timestamp" : 1798449501.941
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "BC99B04C-0E54-4FA3-B4AE-D084FE74ECA8.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.18.jpeg",
+        "timestamp" : 1798449498.208
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "E42381E6-AB35-4155-B689-02CFF3EEB048.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.17.jpeg",
+        "timestamp" : 1798449497.397
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "0FDEC223-89CE-43E1-A213-97118492A9F7.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.16.jpeg",
+        "timestamp" : 1798449496.575
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "EA658C06-0812-4F1E-B2BC-8F1350BA5A00.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.15.jpeg",
+        "timestamp" : 1798449495.724
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "85F6AF8C-56DC-4374-9A73-A4D4A95BA007.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.10.jpeg",
+        "timestamp" : 1798449490.022
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "0500144F-8316-46F1-BAFE-6842AA62B6A3.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.14.jpeg",
+        "timestamp" : 1798449494.009
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "65562319-832F-4F79-A94E-551B7FC75458.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.10.jpeg",
+        "timestamp" : 1798449490.346
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "FE38E7F1-78E1-4F2A-88A8-30FBD39C7FD1.jpeg",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.09.jpeg",
+        "timestamp" : 1798449489.703
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "1FE7B25D-CE28-43B9-A580-6010D0E9A69D.jpeg",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Screenshot 2026-12-28 at 09.18.33.jpeg",
+        "timestamp" : 1798449513.048
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testSeriesShelvesAndGrid()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testSeriesShelvesAndGrid"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "D1462BDE-EE70-42ED-AD5C-8AE473DB78E5.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "08-retour-menu_0_1CA7115C-5690-4AC8-A934-E2A0FB6D5CF6.png",
+        "timestamp" : 1798449548.957
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "F9487DB3-EF43-4D65-9628-E3F0781DB1E4.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "07-liste-defilee_0_F6363D6D-2F53-4B66-B8AD-6894EBC6FB24.png",
+        "timestamp" : 1798449546.671
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "8005B92E-73B8-4014-9BAA-EC86AF3F9BD5.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "02a-menu-deplie_0_3C6C0FBD-7F78-4C77-808E-9467B5CDCDD3.png",
+        "timestamp" : 1798449534.802
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9D8E3640-DDE7-4739-937D-A555ABA90BDE",
+        "deviceName" : "Apple TV 4K (3rd generation)",
+        "exportedFileName" : "4AE32E7E-7343-493C-9E5F-B3433D1D688F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "06-lancement-appareil-utilise_0_B337DF64-867D-4CA5-A790-0B7E8F8D1E42.png",
+        "timestamp" : 1798449522.709
+      }
+    ],
+    "testIdentifier" : "MinuitUITests/testTopBarStaysVisibleWithScrolledList()",
+    "testIdentifierURL" : "test://com.apple.xcode/Minuit/MinuitUITests/MinuitUITests/testTopBarStaysVisibleWithScrolledList"
+  }
+]
