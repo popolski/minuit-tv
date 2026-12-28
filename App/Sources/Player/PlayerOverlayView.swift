@@ -298,7 +298,7 @@ private struct ControlButtons: View {
     let app: AppModel
     let controller: PlaybackController
 
-    enum Item: Hashable { case channels, programmes, audio, favorite, fill, more }
+    enum Item: Hashable { case playPause, channels, programmes, audio, favorite, fill, more }
 
     @FocusState private var focused: Item?
     @State private var menuOpen = false
@@ -310,6 +310,7 @@ private struct ControlButtons: View {
                     .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
             }
             HStack(spacing: 14) {
+                button(.playPause, controller.isPaused ? "play.fill" : "pause.fill") { controller.togglePlayPause() }
                 button(.channels, "list.bullet") { controller.panel = .channels }
                 button(.programmes, "calendar") { controller.panel = .programmes }
                 button(.audio, "waveform") { controller.panel = .tracks }
@@ -325,7 +326,7 @@ private struct ControlButtons: View {
             }
             .disabled(menuOpen)
         }
-        .defaultFocus($focused, Item.channels)
+        .defaultFocus($focused, Item.playPause)
         .onExitCommand {
             if menuOpen { withAnimation(Theme.Motion.panel) { menuOpen = false } } else { controller.panel = .none }
         }
@@ -337,11 +338,12 @@ private struct ControlButtons: View {
 
     private func label(for item: Item?) -> String {
         switch item {
+        case .playPause: return controller.isPaused ? "Lecture" : "Pause"
         case .channels: return "Chaînes"
         case .programmes: return "Programmes"
-        case .audio: return "Audio et informations"
-        case .favorite: return isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"
-        case .fill: return controller.fillsScreen ? "Image ajustée" : "Image plein écran"
+        case .audio: return "Audio et infos"
+        case .favorite: return isFavorite ? "Retirer des favoris" : "Favoris"
+        case .fill: return controller.fillsScreen ? "Ajuster" : "Plein écran"
         case .more: return "Plus"
         case nil: return " "
         }

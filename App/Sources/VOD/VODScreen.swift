@@ -40,7 +40,7 @@ struct VODScreen: View {
                 if let value, value != browser.section { browser.section = value }
             }
             .background(Theme.Palette.night)
-            .frame(width: sidebarFocus == nil ? 72 : Theme.Metrics.railWidth, alignment: .leading)
+            .frame(width: sidebarFocus == nil ? 72 : Theme.Metrics.railWidth, alignment: .trailing)
             .clipped()
             .mask { Rectangle().fill(sidebarFocus == nil ? Color.clear : Color.white) }
             .focusSection()

@@ -22,6 +22,7 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     private var lastRevision = -1
     private var fetchWorkItem: DispatchWorkItem?
     private var observing = true
+    private var clockTask: Task<Void, Never>?
 
     static let windowHours: Double = 12
     static let pointsPerMinute: Double = 12.8
@@ -63,6 +64,14 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         observing = true
+        clockTask?.cancel()
+        clockTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                self.layout.invalidateLayout()
+            }
+        }
         if channels.count != app.channels(in: context).count { reloadChannels() }
         scrollToNow(animated: false)
         requestVisibleEPG()
@@ -70,6 +79,7 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        clockTask?.cancel()
         observing = false
     }
 

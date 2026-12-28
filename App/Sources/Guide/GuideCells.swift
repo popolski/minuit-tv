@@ -132,6 +132,7 @@ final class ChannelHeaderView: UICollectionReusableView {
 final class TimeHeaderView: UICollectionReusableView {
     static let reuseIdentifier = "timeHeader"
     private var labels: [UILabel] = []
+    private let nowLabel = UILabel()
     private var timeline: GuideTimeline?
     private var channelColumnWidth: CGFloat = 0
 
@@ -156,10 +157,14 @@ final class TimeHeaderView: UICollectionReusableView {
     private func relayout(offsetX: CGFloat) {
         guard let timeline else { return }
         let ticks = timeline.ticks(stepMinutes: 30)
+        let now = Date()
+        let currentX = channelColumnWidth + CGFloat(timeline.x(for: now)) - offsetX
+        let inView = currentX >= channelColumnWidth && currentX < bounds.width
         var index = 0
         for tick in ticks {
             let x = channelColumnWidth + CGFloat(tick.x) - offsetX
-            guard x >= channelColumnWidth - 4, x < bounds.width else { continue }
+            guard x >= channelColumnWidth - 4, x < bounds.width - 42 else { continue }
+            if inView && abs(currentX - x) < 112 { continue }
             let label: UILabel
             if index < labels.count {
                 label = labels[index]
@@ -173,10 +178,20 @@ final class TimeHeaderView: UICollectionReusableView {
             label.isHidden = false
             label.text = tick.label
             label.sizeToFit()
-            label.frame.origin = CGPoint(x: x + 6, y: 4)
+            label.frame.origin = CGPoint(x: max(channelColumnWidth, x - label.bounds.width / 2), y: 4)
             index += 1
         }
         for extra in labels.dropFirst(index) { extra.isHidden = true }
+        if nowLabel.superview == nil {
+            nowLabel.font = UIFont(name: "Manrope-ExtraBold", size: 32)
+            nowLabel.textColor = UIColor(Theme.Palette.textPrimary)
+            addSubview(nowLabel)
+        }
+        nowLabel.isHidden = !inView
+        nowLabel.text = now.clockText
+        nowLabel.sizeToFit()
+        nowLabel.frame.origin = CGPoint(x: min(bounds.width - nowLabel.bounds.width,
+                                                 max(channelColumnWidth, currentX - nowLabel.bounds.width / 2)), y: 0)
     }
 }
 

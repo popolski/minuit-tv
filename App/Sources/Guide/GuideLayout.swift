@@ -98,7 +98,7 @@ final class GuideLayout: UICollectionViewLayout {
         let nowX = x(for: Date())
         let now = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.nowLineKind, with: IndexPath(item: 0, section: 0))
         now.frame = CGRect(x: nowX - 11, y: offset.y + timeHeaderHeight - 16, width: 22, height: 14)
-        now.zIndex = 25
+        now.zIndex = 31
         now.isHidden = nowX < offset.x + channelColumnWidth
         result.append(now)
         return result

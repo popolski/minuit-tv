@@ -53,6 +53,9 @@ struct ProgrammeDetailView: View {
                         dismiss()
                     } label: { Label("Regarder la chaîne en direct", systemImage: "dot.radiowaves.left.and.right") }
                 }
+                .buttonStyle(GlassRowButtonStyle(cornerRadius: 20, horizontalPadding: 24, verticalPadding: 16))
+                .font(Theme.Typeface.title(26))
+                .foregroundStyle(Theme.Palette.textPrimary)
                 .padding(.top, 12)
             }
         }

@@ -74,6 +74,8 @@ final class MinuitUITests: XCTestCase {
     /// Va dans le menu de gauche, choisit « Toutes les chaînes », puis revient à droite
     /// jusqu'à la liste des chaînes.
     private func focusChannelList() {
+        if focusedID() == "nav-home" { press(.right) }
+        if focusedID() == "nav-live" { press(.select) }
         var n = 0
         while focusedID().hasPrefix("nav-") && n < 3 { press(.down); n += 1 }
         // Depuis la barre du haut, le focus arrive dans le contenu ou dans le menu.

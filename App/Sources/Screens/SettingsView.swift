@@ -108,6 +108,8 @@ private struct AccountSettings: View {
             Button("Actualiser le compte et les chaînes") { Task { await app.refresh(silently: false) } }
             Button("Se déconnecter", role: .destructive) { app.signOut() }
         }
+        .font(Theme.Typeface.body(28))
+        .tint(Theme.Palette.focusFill)
         .navigationTitle("Compte")
     }
 }
@@ -129,6 +131,8 @@ private struct PlaybackSettings: View {
                  + EngineFactory.availableKinds.map(\.displayName).sorted().joined(separator: ", ") + ".")
                 .font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textSecondary)
         }
+        .font(Theme.Typeface.body(28))
+        .tint(Theme.Palette.focusFill)
         .navigationTitle("Lecture")
     }
 
@@ -168,6 +172,8 @@ private struct CategorySettings: View {
                 }
             }
         }
+        .font(Theme.Typeface.body(28))
+        .tint(Theme.Palette.focusFill)
         .navigationTitle("Catégories")
     }
 }
@@ -211,6 +217,8 @@ private struct GuideSettings: View {
             }
             .disabled(app.epg.isImportingXMLTV)
         }
+        .font(Theme.Typeface.body(28))
+        .tint(Theme.Palette.focusFill)
         .navigationTitle("Guide TV")
         .onAppear { customURL = app.settings.customXMLTVURL }
     }
@@ -232,6 +240,8 @@ private struct ReplaySettings: View {
             Text("Le replay est proposé sur les chaînes archivées, dans la durée annoncée par le fournisseur, et demandé directement (format MPEG-TS, comme le lecteur web).")
                 .font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textSecondary)
         }
+        .font(Theme.Typeface.body(28))
+        .tint(Theme.Palette.focusFill)
         .navigationTitle("Replay")
     }
 }
@@ -264,6 +274,8 @@ private struct NetworkSettings: View {
             Text("En HTTP, identifiant et mot de passe circulent en clair dans les URL Xtream (limite du protocole). Ils ne sont jamais écrits dans les journaux de l'application.")
                 .font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textSecondary)
         }
+        .font(Theme.Typeface.body(28))
+        .tint(Theme.Palette.focusFill)
         .navigationTitle("Réseau et sécurité")
     }
 }
@@ -325,7 +337,7 @@ private struct DiagnosticsView: View {
                     Text(label).font(Theme.Typeface.caption(19)).tertiaryText()
                 }
                 Text(value)
-                    .font(monospaced ? .system(size: 19, design: .monospaced) : Theme.Typeface.body(23))
+                    .font(monospaced ? .system(size: 24, design: .monospaced) : Theme.Typeface.body(23))
                     .primaryText()
                     .lineLimit(12)
                     .multilineTextAlignment(.leading)
@@ -345,6 +357,8 @@ private struct AboutView: View {
             Text("Composants : AetherEngine (LGPL-3.0 avec exception App Store) et FFmpeg (LGPL), liés dynamiquement. Sources : github.com/superuser404notfound/AetherEngine.")
                 .font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textSecondary)
         }
+        .font(Theme.Typeface.body(28))
+        .tint(Theme.Palette.focusFill)
         .navigationTitle("À propos")
     }
 }

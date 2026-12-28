@@ -195,8 +195,13 @@ private struct ChannelHero: View {
                     HeroTitle(text: current?.title ?? app.displayName(channel), size: 96)
                         .frame(maxHeight: 224, alignment: .leading)
                     if let current {
-                        Text("\(current.start.clockText) – \(current.end.clockText)")
-                            .font(Theme.Typeface.time(30))
+                        HStack(spacing: 16) {
+                            if let category = current.category {
+                                Text(category).lineLimit(1)
+                            }
+                            Text("\(current.start.clockText) – \(current.end.clockText)").fixedSize()
+                        }
+                        .font(Theme.Typeface.time(28))
                     } else {
                         Text("Programme non communiqué").font(Theme.Typeface.body(26))
                     }
