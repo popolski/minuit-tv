@@ -15,15 +15,14 @@ protocol GuideLayoutDataSource: AnyObject {
 final class GuideLayout: UICollectionViewLayout {
     static let channelHeaderKind = "channelHeader"
     static let timeHeaderKind = "timeHeader"
-    static let nowLineKind = "nowLine"
 
     weak var dataSource: GuideLayoutDataSource?
 
-    let rowHeight: CGFloat = 92
+    let rowHeight: CGFloat = 80
     let rowSpacing: CGFloat = 8
-    let channelColumnWidth: CGFloat = 210
-    let timeHeaderHeight: CGFloat = 64
-    let itemGap: CGFloat = 6
+    let channelColumnWidth: CGFloat = 256
+    let timeHeaderHeight: CGFloat = 68
+    let itemGap: CGFloat = 8
 
     private var cachedSpans: [Int: [(x: Double, width: Double)]] = [:]
 
@@ -48,7 +47,7 @@ final class GuideLayout: UICollectionViewLayout {
     override var collectionViewContentSize: CGSize {
         guard let dataSource else { return .zero }
         let width = channelColumnWidth + CGFloat(dataSource.timeline.totalWidth) + 80
-        let height = timeHeaderHeight + CGFloat(dataSource.rowCount) * (rowHeight + rowSpacing) + 60
+        let height = timeHeaderHeight + CGFloat(dataSource.rowCount) * (rowHeight + rowSpacing) - rowSpacing
         return CGSize(width: width, height: height)
     }
 
@@ -83,7 +82,7 @@ final class GuideLayout: UICollectionViewLayout {
             }
             let header = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.channelHeaderKind, with: IndexPath(item: 0, section: row))
             // Interligne compris : aucune case n'apparaît entre deux en-têtes.
-            header.frame = CGRect(x: offset.x, y: rowY(row) - rowSpacing / 2, width: channelColumnWidth - 12, height: rowHeight + rowSpacing)
+            header.frame = CGRect(x: offset.x, y: rowY(row) - rowSpacing / 2, width: channelColumnWidth, height: rowHeight + rowSpacing)
             header.zIndex = 20
             result.append(header)
         }
@@ -91,13 +90,6 @@ final class GuideLayout: UICollectionViewLayout {
         time.frame = CGRect(x: offset.x, y: offset.y, width: collectionView.bounds.width, height: timeHeaderHeight)
         time.zIndex = 30
         result.append(time)
-
-        let nowX = x(for: Date())
-        let now = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.nowLineKind, with: IndexPath(item: 0, section: 0))
-        now.frame = CGRect(x: nowX - 2, y: offset.y + timeHeaderHeight - 10, width: 4, height: collectionView.bounds.height)
-        now.zIndex = 25
-        now.isHidden = nowX < offset.x + channelColumnWidth
-        result.append(now)
         return result
     }
 
@@ -106,8 +98,13 @@ final class GuideLayout: UICollectionViewLayout {
         guard rowSpans.indices.contains(indexPath.item) else { return nil }
         let span = rowSpans[indexPath.item]
         let attributes = UICollectionViewLayoutAttributes(forCellWith: indexPath)
-        attributes.frame = CGRect(x: channelColumnWidth + CGFloat(span.x), y: rowY(indexPath.section),
-                                  width: max(24, CGFloat(span.width) - itemGap), height: rowHeight)
+        var minX = channelColumnWidth + CGFloat(span.x)
+        let maxX = minX + max(24, CGFloat(span.width) - itemGap)
+        // Programme commencé avant la partie visible : la case s'arrête au bord de la colonne des
+        // chaînes, coins arrondis et titre compris, au lieu de passer dessous.
+        let visibleMinX = (collectionView?.contentOffset.x ?? 0) + channelColumnWidth
+        if minX < visibleMinX, maxX - visibleMinX >= 24 { minX = visibleMinX }
+        attributes.frame = CGRect(x: minX, y: rowY(indexPath.section), width: maxX - minX, height: rowHeight)
         attributes.zIndex = 1
         return attributes
     }

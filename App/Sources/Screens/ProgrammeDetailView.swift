@@ -3,7 +3,7 @@ import MinuitCore
 
 /// Fiche programme (depuis le guide) : description, disponibilité réelle du replay, actions.
 ///
-/// La fiche est une feuille : le lecteur (plein écran) ne peut s'ouvrir qu'une fois la feuille
+/// La fiche est présentée par-dessus le guide : le lecteur (plein écran) ne peut s'ouvrir qu'une fois la fiche
 /// refermée, sinon tvOS ignore la présentation et la lecture part sans image. L'action choisie
 /// est donc remise à l'appelant, qui la lance après la fermeture.
 struct ProgrammeDetailView: View {
@@ -18,28 +18,26 @@ struct ProgrammeDetailView: View {
     var body: some View {
         let now = Date().addingTimeInterval(app.session?.server.clockSkew ?? 0)
         let availability = CatchupEvaluator.evaluate(programme: programme, channel: channel, now: now, settings: app.settings.catchup)
-        HStack(alignment: .top, spacing: 60) {
-            VStack(alignment: .leading, spacing: 20) {
-                ChannelLogoView(channel: channel, size: CGSize(width: 240, height: 144))
-                Text(app.displayName(channel)).font(Theme.Typeface.label(26)).foregroundStyle(Theme.Palette.textSecondary)
-            }
-            VStack(alignment: .leading, spacing: 18) {
-                Text(DayLabel.label(for: programme.start, relativeTo: Date(), timeZone: .current)
-                     + " · \(programme.start.clockText) – \(programme.end.clockText)")
-                    .font(Theme.Typeface.time(26)).foregroundStyle(Theme.Palette.textSecondary)
-                Text(programme.title).font(Theme.Typeface.display(56)).lineLimit(3)
+        HStack(alignment: .top, spacing: 40) {
+            VStack(alignment: .leading, spacing: 0) {
+                DottedLine(parts: [app.displayName(channel),
+                                   DayLabel.label(for: programme.start, relativeTo: Date(), timeZone: .current),
+                                   "\(programme.start.clockText) – \(programme.end.clockText)"], font: Theme.Typeface.meta)
+                    .frame(height: 42)
+                TitleText(text: programme.title, size: 84, lineHeight: 90, width: 760, maxLines: 3, minSize: 48).padding(.top, 12)
                 if let subtitle = programme.subtitle {
-                    Text(subtitle).font(Theme.Typeface.title(30)).foregroundStyle(Theme.Palette.textSecondary)
+                    Text(subtitle).font(Theme.Typeface.bodyStrong).foregroundStyle(Theme.Palette.textPrimary).lineLimit(2).padding(.top, 12)
                 }
                 if let category = programme.category {
-                    Text(category.uppercased()).font(Theme.Typeface.caption()).tracking(1.5).foregroundStyle(Theme.Palette.moon)
+                    Text(category).font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary).padding(.top, 12)
                 }
                 if let summary = programme.summary {
-                    Text(summary).font(Theme.Typeface.body(26)).foregroundStyle(Theme.Palette.textPrimary.opacity(0.9))
-                        .lineLimit(8).frame(maxWidth: 1100, alignment: .leading)
+                    Text(summary).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary)
+                        .padding(.top, 24).layoutPriority(-1)
                 }
-                availabilityText(availability)
-                HStack(spacing: 30) {
+                Text(availabilityLabel(availability)).font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary)
+                    .lineLimit(2).padding(.top, 24)
+                VStack(alignment: .leading, spacing: 16) {
                     if availability.window != nil {
                         Button {
                             onChoose(.replay)
@@ -48,30 +46,32 @@ struct ProgrammeDetailView: View {
                             Label(programme.isAiring(at: now) ? "Reprendre au début" : "Regarder en replay", systemImage: "play.fill")
                         }
                     }
-                    Button {
+                    Button("Regarder la chaîne en direct") {
                         onChoose(.live)
                         dismiss()
-                    } label: { Label("Regarder la chaîne en direct", systemImage: "dot.radiowaves.left.and.right") }
+                    }
                 }
-                .padding(.top, 12)
+                .buttonStyle(ActionButtonStyle())
+                .padding(.top, 32)
             }
+            .frame(width: 760, height: 900, alignment: .topLeading)
+            ProgrammeVisual(channel: channel, programme: programme, size: CGSize(width: 960, height: 540))
         }
-        .padding(80)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.Palette.backdrop.ignoresSafeArea())
+        .padding(.top, 100)
+        .frame(width: 1920, height: 1080, alignment: .top)
+        .ignoresSafeArea()
+        .background { AppBackground() }
+        .onExitCommand { dismiss() }
     }
 
-    @ViewBuilder private func availabilityText(_ availability: CatchupAvailability) -> some View {
+    private func availabilityLabel(_ availability: CatchupAvailability) -> String {
         switch availability {
         case .available(_, let expiresAt):
-            Label("Replay annoncé jusqu'au \(expiresAt.formatted(date: .abbreviated, time: .shortened)) · vérifié au lancement",
-                  systemImage: "clock.arrow.circlepath")
-                .font(Theme.Typeface.caption()).foregroundStyle(Theme.Palette.archive)
+            return "Replay annoncé jusqu'au \(expiresAt.formatted(date: .abbreviated, time: .shortened)), vérifié au lancement"
         case .startOver:
-            Label("En cours · reprise depuis le début possible si le fournisseur l'enregistre", systemImage: "backward.end")
-                .font(Theme.Typeface.caption()).foregroundStyle(Theme.Palette.archive)
+            return "En cours : reprise depuis le début possible si le fournisseur l'enregistre"
         default:
-            Text(availability.userLabel).font(Theme.Typeface.caption()).foregroundStyle(Theme.Palette.textTertiary)
+            return availability.userLabel
         }
     }
 }

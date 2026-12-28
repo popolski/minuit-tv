@@ -30,8 +30,8 @@ Légende : ✅ fait · ⏳ à faire · — sans objet
 | Direct comme le lecteur web : agent VLC par défaut, redirection réparée dès le premier chargement, 0,5 s entre deux flux | ✅ | ✅ (build 106) | ✅ (réglage par défaut) | ⏳ |
 | Relais local des flux (127.0.0.1) : direct, replay, films ; redirections réparées à chaque saut, HLS réécrit, séance précédente coupée + 0,5 s ; réglage pour le désactiver | ✅ | ✅ (build 107) | ✅ (routes, réécriture HLS, en-têtes) | ❌ même échec (build 107) |
 | Relais en TCP brut (framework Network), sans URLSession : `.dad` est dans la liste HSTS préchargée, CFNetwork forçait HTTPS sur `….dad:8080` ; 407/456/458 réessayé après 4 s | ✅ | ✅ (build 108) | ✅ (requête, en-tête, chunked) | ⏳ |
-| Interface v3 « Affiche » : image du titre focalisé en plein écran (accueil, films, séries), chaînes sans cadre, menu à icônes, guide, fiches et lecteur accordés | ✅ | ✅ (build 111) | ✅ simulateur (navigation, 11 tests ; captures relues) | ⏳ |
-| Guide : image d'un programme conservée quand le guide détaillé complète le XMLTV | ✅ | ✅ (build 111) | ✅ | ⏳ |
+| Interface v3 « Affiche » : image du titre focalisé en plein écran (accueil, films, séries), chaînes sans cadre, menu à icônes, guide, fiches et lecteur accordés | ✅ | ✅ simulateur | ✅ simulateur (navigation, 11 tests ; captures relues) | ⏳ |
+| Guide : image d'un programme conservée quand le guide détaillé complète le XMLTV | ✅ | ✅ | ✅ | ⏳ |
 | Replay comme le lecteur web : sans sondage, URL `/timeshift/…/<id>.ts` lue directement par le relais, fuseau mesuré sur l'horloge du serveur, `has_archive` ignoré, « reprendre au début » jusqu'à maintenant puis retour au direct | ✅ | ✅ (build 109) | ✅ (fuseau, disponibilité) | ⏳ |
 | Keychain, reconnexion automatique, mode dégradé | ✅ | ✅ | ⏳ | ⏳ |
 | Moteur AVPlayer (HLS) | ✅ | ✅ | ⏳ | ⏳ |
@@ -106,8 +106,6 @@ couvert par ces tests.
 
 ## Limites connues et incertitudes
 
-- Build 111 : dans le guide, la dernière ligne visible déborde d'environ 28 points sur la
-  précédente (vu sur les captures) ; corrigé après ce build, à publier avec la version suivante.
 - HSTS : URLSession et AVPlayer réécrivent tout `http://*.dad` en HTTPS (TLD préchargé).
   Seul le relais (TCP brut) lit ces serveurs ; relais désactivé, ces chaînes échouent, et les
   sondages d'archive (URLSession) peuvent échouer sur ces redirections.

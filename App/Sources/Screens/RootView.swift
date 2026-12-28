@@ -11,67 +11,29 @@ struct RootView: View {
     var body: some View {
         @Bindable var router = router
         GeometryReader { screen in
-        ZStack {
-            switch app.phase {
-            case .launching:
-                ProgressView().tint(Theme.Palette.moon)
-            case .signedOut(let message):
-                LoginView(message: message)
-                    .padding(.horizontal, Theme.Metrics.safeHorizontal)
-            case .loading(let step):
-                LoadingView(step: step)
-            case .ready, .degraded:
-                ZStack {
-                VStack(spacing: 0) {
-                    TopBar(navFocus: $navFocus)
-                        .focusSection()
-                        .zIndex(1)
-                    DegradedNotice()
-                        .padding(.horizontal, Theme.Metrics.safeHorizontal)
-                    Group {
-                        switch router.selectedTab {
-                        case .search: SearchScreen().padding(.horizontal, Theme.Metrics.safeHorizontal)
-                        case .live: LiveScreen()
-                        case .guide: GuideScreen()
-                        // Identités distinctes : la section choisie n'est pas partagée entre les deux onglets.
-                        case .movies: VODScreen(kind: .movies).id(VODScreen.Kind.movies)
-                        case .series: VODScreen(kind: .series).id(VODScreen.Kind.series)
-                        case .settings: SettingsView().padding(.horizontal, Theme.Metrics.safeHorizontal)
+            Group {
+                switch app.phase {
+                case .launching:
+                    LoadingView(step: nil)
+                case .signedOut(let message):
+                    LoginView(message: message)
+                case .loading(let step):
+                    LoadingView(step: step)
+                case .ready, .degraded:
+                    mainScreen
+                        .fullScreenCover(item: $router.vodItem) { item in
+                            VODPlayerScreen(app: app, item: item) { router.vodItem = nil }
+                                .ignoresSafeArea()
                         }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .focusSection()
-                    .environment(\.backToTopBar, { navFocus = router.selectedTab })
-                }
-                // Au lancement, le focus est sur la capsule de navigation (le menu).
-                .defaultFocus($navFocus, router.selectedTab)
-                // Fiche par-dessus : les onglets restent en place (focus et défilement retrouvés au retour).
-                .opacity(router.vodDetail == nil ? 1 : 0)
-                .disabled(router.vodDetail != nil)
-                if let detail = router.vodDetail {
-                    VODDetailScreen(detail: detail)
-                        .transition(.opacity)
-                }
-                }
-                .animation(Theme.Motion.standard, value: router.vodDetail)
-                .fullScreenCover(item: $router.vodItem) { item in
-                    VODPlayerScreen(app: app, item: item) { router.vodItem = nil }
-                        .ignoresSafeArea()
                 }
             }
+            // Taille imposée : aucun contenu (texte long, liste) ne peut agrandir la racine.
+            .frame(width: screen.size.width, height: screen.size.height)
         }
-        // Taille imposée : aucun contenu (texte long, liste) ne peut agrandir la racine.
-        .frame(width: screen.size.width, height: screen.size.height)
-        }
-        // Écran entier (1920 × 1080) : les marges sont posées par chaque écran, l'image va au bord.
+        // Écran entier (1920 × 1080) : les marges sont posées par chaque écran.
         .ignoresSafeArea()
-        // Le fond est un arrière-plan : il ne doit jamais agrandir la mise en page (sinon
-        // l'interface dépasse l'écran et la barre du haut disparaît).
-        .background { BackdropLayer() }
-        // Pas de couleur de texte globale : elle s'appliquerait aussi aux champs de saisie
-        // focalisés (fond blanc système) et les rendrait illisibles. Le mode sombre suffit.
-        .sheet(isPresented: $showCrashReport) {
+        .background { AppBackground() }
+        .fullScreenCover(isPresented: $showCrashReport) {
             CrashReportSheet(report: CrashReporter.lastReport ?? "") { showCrashReport = false }
         }
         .fullScreenCover(isPresented: $router.isPlayerPresented) {
@@ -79,92 +41,78 @@ struct RootView: View {
                 .ignoresSafeArea()
         }
     }
-}
 
-/// Fond de l'application : lumière d'ambiance, puis illustration plein écran s'il y en a une.
-/// Vue à part : un changement d'image ne redessine pas les écrans.
-private struct BackdropLayer: View {
-    @Environment(AppRouter.self) private var router
-
-    var body: some View {
-        let artwork = router.stage.artwork
-        Color.clear
-            .overlay { AmbientBackdrop(color: router.ambient, image: artwork == nil ? router.ambientImage : nil) }
-            .overlay(alignment: .topTrailing) {
-                ZStack(alignment: .topTrailing) {
-                    if let artwork {
-                        HeroArtworkView(artwork: artwork)
-                            .id(artwork.id)
-                            .transition(.opacity)
+    private var mainScreen: some View {
+        VStack(spacing: 0) {
+            TopBar(navFocus: $navFocus)
+                .focusSection()
+                // Fiche ouverte : Retour depuis le menu la ferme, au lieu de quitter l'application.
+                .onExitCommand(perform: router.vodDetail == nil ? nil : { router.vodDetail = nil })
+                .zIndex(1)
+            DegradedNotice()
+                .padding(.horizontal, Theme.Metrics.safeHorizontal)
+            ZStack {
+                Group {
+                    switch router.selectedTab {
+                    case .home: HomeView()
+                    case .live: LiveScreen()
+                    case .guide: GuideScreen()
+                    // Identités distinctes : la section choisie n'est pas partagée entre les deux onglets.
+                    case .movies: VODScreen(kind: .movies).id(VODScreen.Kind.movies)
+                    case .series: VODScreen(kind: .series).id(VODScreen.Kind.series)
+                    case .search: SearchScreen()
+                    case .settings: SettingsView()
                     }
                 }
-                .animation(Theme.Motion.backdrop, value: artwork)
+                // Fiche à la place de l'onglet, qui reste en mémoire (focus et défilement retrouvés
+                // au retour). Le menu reste affiché.
+                .opacity(router.vodDetail == nil ? 1 : 0)
+                .disabled(router.vodDetail != nil)
+                if let detail = router.vodDetail {
+                    VODDetailScreen(detail: detail)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-    }
-}
-
-/// Lumière d'ambiance : nuit profonde, et une lueur qui prend la couleur de la chaîne focalisée.
-struct AmbientBackdrop: View {
-    var color: Color
-    var image: UIImage? = nil
-
-    var body: some View {
-        ZStack {
-            Theme.Palette.backdrop
-            if let image {
-                // Image très floutée : couleur et profondeur, sans détail lisible.
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 1300, height: 820)
-                    .blur(radius: 120)
-                    .opacity(0.42)
-                    .offset(x: 460, y: -160)
-                    .transition(.opacity)
-                    .id(ObjectIdentifier(image))
-            }
-            RadialGradient(colors: [color.opacity(0.34), color.opacity(0)],
-                           center: UnitPoint(x: 0.82, y: 0.14), startRadius: 0, endRadius: 980)
-            // La gauche et le bas restent dans la nuit : c'est là que se lit le texte.
-            LinearGradient(colors: [Theme.Palette.night.opacity(0.75), Theme.Palette.night.opacity(0)],
-                           startPoint: .bottomLeading, endPoint: UnitPoint(x: 0.7, y: 0.25))
+            .focusSection()
+            .environment(\.backToTopBar, { navFocus = router.selectedTab })
         }
-        .animation(Theme.Motion.backdrop, value: color)
-        .animation(Theme.Motion.backdrop, value: image.map(ObjectIdentifier.init))
-        .allowsHitTesting(false)
+        // Au lancement, le focus est sur le menu.
+        .defaultFocus($navFocus, router.selectedTab)
     }
 }
 
-/// Barre du haut : emblème, navigation, heure.
+/// Bandeau supérieur : emblème, nom, menu et heure.
 private struct TopBar: View {
     @Environment(AppModel.self) private var app
     var navFocus: FocusState<AppRouter.Tab?>.Binding
 
     var body: some View {
-        ZStack {
-            HStack(alignment: .center) {
-                MinuitMark(size: 72)
-                Spacer()
-                TimelineView(.periodic(from: .now, by: 20)) { context in
-                    HStack(spacing: 24) {
-                        if let notice = expiryNotice {
-                            Text(notice).font(Theme.Typeface.caption(22)).foregroundStyle(Theme.Palette.ember)
-                        }
-                        Text(context.date.clockText)
-                            .font(.system(size: 34, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(Theme.Palette.textPrimary)
-                    }
-                }
-            }
+        HStack(spacing: 0) {
+            Emblem()
+            Text("Minuit").font(Theme.Typeface.wordmark).foregroundStyle(Theme.Palette.textPrimary)
+                .fixedSize().padding(.leading, 16)
+            Spacer(minLength: 20)
             NavBar(navFocus: navFocus)
+            TimelineView(.periodic(from: .now, by: 20)) { context in
+                Text(context.date.clockText)
+                    .font(Theme.Typeface.button.monospacedDigit())
+                    .foregroundStyle(Theme.Palette.textPrimary)
+                    .fixedSize()
+            }
+            .padding(.leading, 40)
         }
-        .padding(.leading, 52)
+        .frame(height: 64)
+        .padding(.leading, 138)
         .padding(.trailing, Theme.Metrics.safeHorizontal)
-        .padding(.top, 40)
-        .padding(.bottom, 12)
+        .padding(.top, 56)
+        .frame(height: Theme.Metrics.headerHeight, alignment: .top)
+        .overlay(alignment: .bottomTrailing) {
+            if let notice = expiryNotice {
+                Text(notice).font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary)
+                    .padding(.trailing, Theme.Metrics.safeHorizontal).offset(y: 8)
+            }
+        }
     }
 
     /// Seule information de compte qui mérite l'écran principal ; le reste est dans Réglages › Compte.
@@ -172,6 +120,50 @@ private struct TopBar: View {
         guard let expiry = app.session?.account.expiresAt else { return nil }
         let days = Calendar.current.dateComponents([.day], from: Date(), to: expiry).day ?? 0
         return days <= 14 ? "L’abonnement expire dans \(max(0, days)) j" : nil
+    }
+}
+
+/// Menu : Accueil, Chaînes, Guide, Films, Séries, Recherche, Réglages. Les noms sont toujours visibles.
+private struct NavBar: View {
+    @Environment(AppRouter.self) private var router
+    var navFocus: FocusState<AppRouter.Tab?>.Binding
+
+    private static let items: [(tab: AppRouter.Tab, title: String)] = [
+        (.home, "Accueil"), (.live, "Chaînes"), (.guide, "Guide"), (.movies, "Films"),
+        (.series, "Séries"), (.search, "Recherche"), (.settings, "Réglages"),
+    ]
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(Self.items, id: \.tab) { item in
+                Button {
+                    router.vodDetail = nil
+                    router.selectedTab = item.tab
+                } label: {
+                    NavLabel(title: item.title, isCurrent: router.selectedTab == item.tab)
+                }
+                .buttonStyle(RowButtonStyle(height: 64, horizontalPadding: 20, fillsWidth: false))
+                .accessibilityIdentifier("nav-\(String(describing: item.tab))")
+                .focused(navFocus, equals: item.tab)
+            }
+        }
+    }
+}
+
+private struct NavLabel: View {
+    @Environment(\.onAccent) private var onAccent
+    let title: String
+    let isCurrent: Bool
+
+    var body: some View {
+        // La place du texte est celle du plus gras : rien ne bouge quand la sélection passe.
+        Text(title).font(Theme.Typeface.font(.extrabold, 32)).hidden()
+            .overlay {
+                Text(title)
+                    .font(Theme.Typeface.font(isCurrent ? .extrabold : (onAccent ? .bold : .semibold), 32))
+                    .primaryText()
+            }
+            .fixedSize()
     }
 }
 
@@ -188,118 +180,55 @@ private struct CrashReportSheet: View {
     let close: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            HStack(spacing: 16) {
-                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 44)).foregroundStyle(Theme.Palette.ember)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Minuit s'est fermé de façon inattendue").font(Theme.Typeface.title(36)).foregroundStyle(Theme.Palette.textPrimary)
-                    Text("Prenez une photo de cet écran et envoyez-la : elle indique où l'application s'est arrêtée. \(buildLabel)")
-                        .font(Theme.Typeface.body(22)).foregroundStyle(Theme.Palette.textSecondary)
-                }
-            }
+        VStack(alignment: .leading, spacing: 28) {
+            TitleText(text: "Minuit s'est fermé de façon inattendue", size: 64, lineHeight: 72, width: 1760, maxLines: 1)
+            Text("Prenez une photo de cet écran et envoyez-la : elle indique où l'application s'est arrêtée. \(buildLabel)")
+                .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary)
             ScrollView {
                 Text(report.prefix(2600))
-                    .font(.system(size: 17, design: .monospaced))
+                    .font(.system(size: 24, design: .monospaced))
                     .foregroundStyle(Theme.Palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .focusable()
-            Button { close() } label: {
-                Text("Fermer").font(Theme.Typeface.label(26)).primaryText()
-            }
-            .buttonStyle(GlassRowButtonStyle(cornerRadius: 40, horizontalPadding: 40, verticalPadding: 14))
-            .fixedSize()
+            Button("Fermer", action: close).buttonStyle(ActionButtonStyle())
         }
-        .padding(60)
-        .background(Theme.Palette.backdrop.ignoresSafeArea())
-    }
-}
-
-/// Navigation : Recherche · Direct · Guide · Films · Séries · Réglages.
-private struct NavBar: View {
-    @Environment(AppRouter.self) private var router
-    var navFocus: FocusState<AppRouter.Tab?>.Binding
-
-    var body: some View {
-        HStack(spacing: 6) {
-            item(.search, icon: "magnifyingglass")
-            item(.live, title: "Direct")
-            item(.guide, title: "Guide")
-            item(.movies, title: "Films")
-            item(.series, title: "Séries")
-            item(.settings, icon: "gearshape")
-        }
-    }
-
-    private func item(_ tab: AppRouter.Tab, title: String? = nil, icon: String? = nil) -> some View {
-        Button { router.selectedTab = tab } label: {
-            Group {
-                if let title { Text(title).font(Theme.Typeface.label(27)) }
-                if let icon { Image(systemName: icon).font(.system(size: 26, weight: .semibold)) }
-            }
-            .frame(minWidth: 30)
-            .frame(height: 34)
-        }
-        .buttonStyle(NavSegmentStyle(isSelected: router.selectedTab == tab))
-        .accessibilityIdentifier("nav-\(String(describing: tab))")
-        .focused(navFocus, equals: tab)
-    }
-}
-
-private struct NavSegmentStyle: ButtonStyle {
-    let isSelected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        StyledLabel(configuration: configuration, isSelected: isSelected)
-    }
-
-    private struct StyledLabel: View {
-        let configuration: ButtonStyleConfiguration
-        let isSelected: Bool
-        @Environment(\.isFocused) private var isFocused
-
-        var body: some View {
-            configuration.label
-                .padding(.horizontal, 28)
-                .padding(.vertical, 12)
-                .foregroundStyle(isFocused ? Theme.Palette.onFocus : (isSelected ? Theme.Palette.textPrimary : Theme.Palette.textSecondary))
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(isFocused ? Theme.Palette.focusFill : (isSelected ? Color.white.opacity(0.16) : Color.clear))
-                )
-                .scaleEffect(isFocused ? 1.06 : 1)
-                .animation(Theme.Motion.quick, value: isFocused)
-        }
+        .padding(.horizontal, Theme.Metrics.safeHorizontal)
+        .padding(.vertical, Theme.Metrics.safeVertical)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea()
+        .background { AppBackground() }
+        .onExitCommand(perform: close)
     }
 }
 
 private struct LoadingView: View {
-    let step: String
+    let step: String?
 
     var body: some View {
-        VStack(spacing: 28) {
-            MinuitMark(size: 110)
-            Text("Minuit").font(Theme.Typeface.display(96)).foregroundStyle(Theme.Palette.textPrimary)
-            ProgressView().tint(Theme.Palette.moon)
-            Text(step).font(Theme.Typeface.label()).foregroundStyle(Theme.Palette.textSecondary)
+        VStack(spacing: 40) {
+            Emblem(height: 220)
+            Text("Minuit").font(Theme.Typeface.title(104)).foregroundStyle(Theme.Palette.textPrimary)
+            ProgressView().tint(Theme.Palette.textPrimary)
+            Text(step ?? " ").font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textSecondary)
         }
     }
 }
 
-/// Bandeau signalant un mode dégradé (serveur injoignable, cache affiché).
+/// Ligne signalant un mode dégradé (serveur injoignable, cache affiché).
 struct DegradedNotice: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
         if case .degraded(let message) = app.phase {
-            HStack(spacing: 14) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.Palette.ember)
-                Text("\(message) Données en cache affichées.").font(Theme.Typeface.caption()).foregroundStyle(Theme.Palette.textPrimary)
+            HStack(spacing: 24) {
+                Text("\(message) Données en cache affichées.").font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textPrimary)
+                    .lineLimit(1).minimumScaleFactor(0.86)
                 Spacer()
                 Button("Réessayer") { Task { await app.refresh(silently: false) } }
+                    .buttonStyle(ActionButtonStyle(compact: true))
             }
-            .padding(.horizontal, 24).padding(.vertical, 10)
-            .background(Capsule().fill(Theme.Palette.glass))
+            .padding(.bottom, 12)
         }
     }
 }

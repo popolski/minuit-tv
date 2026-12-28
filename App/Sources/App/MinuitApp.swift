@@ -48,24 +48,13 @@ struct MinuitApp: App {
 @Observable
 final class AppRouter {
     var isPlayerPresented = false
-    var selectedTab: Tab = .live
-    /// Couleur d'ambiance du fond (halo), suit la chaîne focalisée.
-    var ambient: Color = Theme.Palette.moon
-    /// Image d'ambiance (logo ou image du programme focalisé), très floutée en fond.
-    var ambientImage: UIImage?
-    /// Illustration plein écran (accueil, films, séries).
-    let stage = HeroStage()
-    /// Section affichée dans l'écran Direct (mémorisée entre les onglets) ; nil : choix initial.
-    var liveSection: LiveSection?
+    var selectedTab: Tab = .home
+    /// Liste affichée dans l'écran Chaînes (mémorisée entre les onglets).
+    var liveContext: ChannelListContext = .all
     /// Groupe de chaînes affiché dans le guide (mémorisé entre les onglets) ; nil : choix initial.
     var guideContext: ChannelListContext?
 
-    enum LiveSection: Hashable {
-        case onAir
-        case list(ChannelListContext)
-    }
-
-    enum Tab: Hashable { case search, live, guide, movies, series, settings }
+    enum Tab: Hashable { case home, live, guide, movies, series, search, settings }
 
     /// Fiche de film ou de série affichée par-dessus les onglets.
     enum VODDetail: Equatable {

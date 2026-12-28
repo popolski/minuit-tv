@@ -2,24 +2,25 @@ import SwiftUI
 import UIKit
 import MinuitCore
 
-/// Carte focalisée de l'accueil. Lue seulement par l'affiche : les rangées ne sont pas
-/// redessinées à chaque déplacement.
+/// Carte focalisée de l'accueil. Lue seulement par la présentation du haut : les rangées ne
+/// sont pas redessinées à chaque déplacement.
 @MainActor
 @Observable
 final class HomeFocus {
     enum Item: Equatable {
-        case channel(Channel)
+        case channel(Channel, ChannelListContext)
         case entry(WatchProgress.Entry)
     }
 
     var item: Item?
 }
 
-/// « À l'antenne » : l'image du programme focalisé occupe l'écran, avec son titre en grand ;
-/// dessous, les rangées d'images (vos chaînes, reprises, thèmes, marques).
+/// « Accueil » : le programme choisi en grand (titre et bouton à gauche, visuel à droite), puis les
+/// rangées : à l'antenne, reprises, thèmes, marques.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
+    @Environment(\.backToTopBar) private var backToTopBar
     @State private var focus = HomeFocus()
 
     /// Rangée de l'accueil : titre, précision, chaînes, liste de zapping associée.
@@ -31,7 +32,7 @@ struct HomeView: View {
         let context: ChannelListContext
     }
 
-    /// Thèmes reconnus dans les noms de catégories (mêmes mots-clés que leurs icônes).
+    /// Thèmes reconnus dans les noms de catégories.
     private static let themes: [(title: String, words: [String])] = [
         ("Sport", ["sport", "foot", "soccer", "rugby", "tennis", "f1", "nba", "bein", "dazn", "eurosport"]),
         ("Cinéma", ["cinema", "film", "movie"]),
@@ -40,36 +41,34 @@ struct HomeView: View {
         ("Découverte", ["docu", "decouverte", "nature", "science", "histoire"]),
     ]
 
+    static let heroHeight: CGFloat = 514
+
     var body: some View {
         let shelves = self.shelves
         let continuing = app.vod.progress.continueWatching(limit: 20)
         VStack(alignment: .leading, spacing: 0) {
-            HomeHero(focus: focus, fallback: shelves.first?.channels.first)
-                .padding(.leading, Theme.Metrics.contentLeading - Theme.Metrics.railWidth)
-                .padding(.top, 42)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 510, alignment: .top)
+            HomeHero(focus: focus, fallback: shelves.first.flatMap { shelf in shelf.channels.first.map { ($0, shelf.context) } })
+                .frame(height: Self.heroHeight)
+                .padding(.horizontal, Theme.Metrics.safeHorizontal)
+                .focusSection()
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 26) {
+                LazyVStack(alignment: .leading, spacing: 60) {
                     ForEach(shelves) { shelf in
-                        VStack(alignment: .leading, spacing: 26) {
-                            channelShelf(shelf)
-                            if shelf.id == "personal", !continuing.isEmpty {
-                                ContinueShelf(entries: continuing, focus: focus)
-                            }
+                        channelShelf(shelf)
+                        if shelf.id == "personal", !continuing.isEmpty {
+                            ContinueShelf(entries: continuing, focus: focus)
                         }
                     }
                 }
-                .padding(.top, 26)
-                .padding(.bottom, 60)
+                .scrollTargetLayout()
             }
+            .contentMargins(.top, 26, for: .scrollContent)
+            .contentMargins(.bottom, Theme.Metrics.safeVertical, for: .scrollContent)
+            // Chaque rangée s'arrête à la même place, son titre toujours visible.
+            .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
-            // Les images qui défilent passent sous le menu : la rangée part du bord de l'écran.
-            // Fondu avant le décalage : il se mesure depuis le bord de l'écran.
-            .shelfFade()
-            .padding(.leading, -Theme.Metrics.railWidth)
         }
-        .onDisappear { router.stage.leave(.home) }
+        .onExitCommand { backToTopBar() }
     }
 
     private func channelShelf(_ shelf: Shelf) -> some View {
@@ -78,7 +77,7 @@ struct HomeView: View {
                 FocusReportingButton {
                     router.watch(channel.id, context: shelf.context, app: app)
                 } onFocus: {
-                    focus.item = .channel(channel)
+                    focus.item = .channel(channel, shelf.context)
                 } label: {
                     OnAirCard(channel: channel)
                 }
@@ -136,17 +135,55 @@ struct HomeView: View {
     }
 }
 
-// MARK: - Affiche
+// MARK: - Présentation du haut
 
 private struct HomeHero: View {
     let focus: HomeFocus
-    let fallback: Channel?
+    let fallback: (Channel, ChannelListContext)?
 
     var body: some View {
-        switch focus.item ?? fallback.map({ HomeFocus.Item.channel($0) }) {
-        case .channel(let channel): ChannelHero(channel: channel)
+        switch focus.item ?? fallback.map({ HomeFocus.Item.channel($0.0, $0.1) }) {
+        case .channel(let channel, let context): ChannelHero(channel: channel, context: context)
         case .entry(let entry): EntryHero(entry: entry)
         case nil: Color.clear
+        }
+    }
+}
+
+/// Texte et bouton à gauche, visuel à droite. Le bouton garde sa place quel que soit le titre.
+private struct HeroLayout<Visual: View>: View {
+    let line: [String]
+    let title: String
+    let meta: [String]
+    let button: String
+    let action: () -> Void
+    @ViewBuilder let visual: Visual
+
+    static var textWidth: CGFloat { 476 }
+    static var visualSize: CGSize { CGSize(width: 1260, height: HomeView.heroHeight) }
+
+    var body: some View {
+        HStack(spacing: 24) {
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                VStack(alignment: .leading, spacing: 0) {
+                    DottedLine(parts: line).frame(height: 42)
+                    TitleText(text: title, width: Self.textWidth, minSize: 48).padding(.top, 15)
+                    HStack(spacing: 32) {
+                        ForEach(Array(meta.enumerated()), id: \.offset) { _, part in
+                            Text(part).font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
+                        }
+                    }
+                    .frame(height: 36).padding(.top, 5)
+                }
+                .padding(.top, 36)
+                Button(action: action) { Label(button, systemImage: "play.fill") }
+                    .buttonStyle(ActionButtonStyle(minWidth: 350))
+                    .accessibilityIdentifier("home-play")
+                    .padding(.top, 391)
+            }
+            .frame(width: Self.textWidth)
+            visual.frame(width: Self.visualSize.width, height: Self.visualSize.height)
         }
     }
 }
@@ -155,50 +192,23 @@ private struct ChannelHero: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     let channel: Channel
+    let context: ChannelListContext
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            let now = context.date
-            let current = app.epg.nowNext(channel.id, at: now).now
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 20) {
-                    ChannelLogoView(channel: channel, size: CGSize(width: 118, height: 62))
-                    Text(app.displayName(channel)).font(Theme.Typeface.label(27)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                    LiveMark()
-                }
-                HeroTitle(text: current?.title ?? app.displayName(channel))
-                    .padding(.top, 24)
-                if let current {
-                    HStack(spacing: 20) {
-                        Text(current.start.clockText).foregroundStyle(Theme.Palette.textPrimary)
-                        ProgressLine(progress: current.progress(at: now), height: 5)
-                        Text(current.end.clockText).foregroundStyle(Theme.Palette.textSecondary)
-                    }
-                    .font(Theme.Typeface.time(26))
-                    .frame(width: 640)
-                    .padding(.top, 22)
-                } else {
-                    Text("Programme non communiqué").font(Theme.Typeface.body(27)).foregroundStyle(Theme.Palette.textSecondary)
-                        .padding(.top, 20)
-                }
-                if let summary = current?.summary {
-                    HeroSummary(text: summary).padding(.top, 18)
-                }
-            }
-            .task(id: HeroStage.Scene(urls: [current?.imageURL].compactMap { $0 }, logoURL: channel.logoURL)) {
-                let scene = HeroStage.Scene(urls: [current?.imageURL].compactMap { $0 }, logoURL: channel.logoURL)
-                router.stage.show(scene, owner: .home)
-                await updateGlow()
+        TimelineView(.periodic(from: .now, by: 30)) { timeline in
+            let current = app.epg.nowNext(channel.id, at: timeline.date).now
+            HeroLayout(line: [app.displayName(channel), "En direct"],
+                       title: current?.title ?? app.displayName(channel),
+                       meta: current.map { [$0.category, "\($0.start.clockText) – \($0.end.clockText)"].compactMap { $0 } }
+                           ?? ["Programme non communiqué"],
+                       button: "Regarder") {
+                router.watch(channel.id, context: context, app: app)
+            } visual: {
+                ProgrammeVisual(channel: channel, programme: current, size: CGSize(width: 1260, height: HomeView.heroHeight))
+                    .id("\(channel.id.rawValue)-\(current?.id ?? "")")
             }
         }
-    }
-
-    private func updateGlow() async {
-        router.ambientImage = nil
-        guard let url = channel.logoURL else { router.ambient = Theme.Palette.moon; return }
-        let logo = await LogoCache.shared.logo(for: url)
-        guard !Task.isCancelled else { return }
-        router.ambient = logo?.tile.glow ?? Theme.Palette.moon
+        .onAppear { app.epg.ensureFresh([channel.id]) }
     }
 }
 
@@ -206,79 +216,81 @@ private struct EntryHero: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     let entry: WatchProgress.Entry
+    @State private var backdrop: URL?
+    @State private var isLoading = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(entry.queued ? "À suivre" : "Reprendre").font(Theme.Typeface.label(27)).foregroundStyle(Theme.Palette.moon)
-            HeroTitle(text: entry.title).padding(.top, 24)
-            if let subtitle = entry.subtitle {
-                Text(subtitle).font(Theme.Typeface.label(27)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1).padding(.top, 20)
-            }
-            if !entry.queued {
-                HStack(spacing: 20) {
-                    ProgressLine(progress: entry.fraction, height: 5)
-                    Text(VODFormat.remaining(position: entry.position, duration: entry.duration))
-                        .font(Theme.Typeface.time(26)).foregroundStyle(Theme.Palette.textSecondary).fixedSize()
-                }
-                .frame(width: 640)
-                .padding(.top, 22)
-            }
+        HeroLayout(line: [entry.queued ? "À suivre" : "Reprendre"], title: entry.title,
+                   meta: [entry.subtitle, entry.queued ? nil : VODFormat.remaining(position: entry.position, duration: entry.duration)].compactMap { $0 },
+                   button: "Reprendre") {
+            router.vodDetail = app.vod.detail(for: entry)
+        } visual: {
+            DetailVisual(urls: [backdrop, entry.imageURL].compactMap { $0 }, title: entry.title,
+                         size: CGSize(width: 1260, height: HomeView.heroHeight), isLoading: isLoading)
         }
+        .id(entry.key)
         .task(id: entry.key) {
-            router.ambient = Theme.Palette.moon
-            let poster = [entry.imageURL].compactMap { $0 }
             // On ne demande la fiche (image large) que si le focus reste sur la carte.
             try? await Task.sleep(nanoseconds: 350_000_000)
             guard !Task.isCancelled else { return }
-            let backdrop: URL?
             switch entry.kind {
             case .movie: backdrop = await app.vod.movieDetails(entry.itemID)?.backdropURL
             case .episode: backdrop = await app.vod.seriesDetails(entry.itemID)?.backdropURL
             }
-            guard !Task.isCancelled else { return }
-            router.stage.show(HeroStage.Scene(urls: [backdrop].compactMap { $0 } + poster), owner: .home)
+            isLoading = false
         }
     }
 }
 
 // MARK: - Rangées
 
-/// Rangée horizontale d'images avec son titre ; part du bord gauche de l'écran, sous le menu.
-struct ShelfRow<Content: View>: View {
+/// Rangée horizontale avec son titre, dans les marges de l'écran.
+struct ShelfRow<Content: View, Accessory: View>: View {
     let title: String
     var hint: String?
-    var spacing: CGFloat = 38
+    var titleSpacing: CGFloat = 21
     @ViewBuilder let content: Content
+    @ViewBuilder let accessory: Accessory
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            HStack(alignment: .firstTextBaseline, spacing: 20) {
-                Text(title).font(Theme.Typeface.label(27)).foregroundStyle(Theme.Palette.textPrimary.opacity(0.92))
+        VStack(alignment: .leading, spacing: titleSpacing) {
+            HStack(spacing: 32) {
+                Text(title).font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
                 if let hint {
-                    Text(hint).font(Theme.Typeface.caption(21)).foregroundStyle(Theme.Palette.textTertiary)
+                    Text(hint).font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
                 }
+                Spacer(minLength: 0)
+                accessory
             }
-            .padding(.leading, Theme.Metrics.contentLeading)
+            .frame(height: 56)
+            .padding(.horizontal, Theme.Metrics.safeHorizontal)
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: spacing) { content }
-                    .padding(.leading, Theme.Metrics.contentLeading)
-                    .padding(.trailing, Theme.Metrics.safeHorizontal)
+                LazyHStack(alignment: .top, spacing: Theme.Metrics.cardSpacing) { content }
+                    .padding(.horizontal, Theme.Metrics.safeHorizontal)
             }
             .scrollIndicators(.hidden)
-            .scrollClipDisabled()
         }
         .focusSection()
     }
 }
 
-/// Bouton « image » qui signale quand il reçoit le focus, sans faire redessiner la rangée.
+extension ShelfRow where Accessory == EmptyView {
+    init(title: String, hint: String? = nil, titleSpacing: CGFloat = 21, @ViewBuilder content: () -> Content) {
+        self.init(title: title, hint: hint, titleSpacing: titleSpacing, content: content, accessory: { EmptyView() })
+    }
+}
+
+/// Bouton « visuel » qui signale quand il reçoit le focus, sans faire redessiner la rangée.
 struct FocusReportingButton<Label: View>: View {
     let action: () -> Void
     let onFocus: () -> Void
+    /// Passe à vrai quand ce bouton doit reprendre le focus (retour d'une fiche).
+    let wantsFocus: Bool
     let label: Label
     @FocusState private var isFocused: Bool
 
-    init(action: @escaping () -> Void, onFocus: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+    init(wantsFocus: Bool = false, action: @escaping () -> Void, onFocus: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+        self.wantsFocus = wantsFocus
         self.action = action
         self.onFocus = onFocus
         self.label = label()
@@ -291,79 +303,54 @@ struct FocusReportingButton<Label: View>: View {
             .onChange(of: isFocused) { _, focused in
                 if focused { onFocus() }
             }
+            .onChange(of: wantsFocus) { _, wanted in
+                guard wanted else { return }
+                // Une fois la fiche retirée et la rangée de nouveau active.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { isFocused = true }
+            }
+            .onAppear {
+                guard wantsFocus else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { isFocused = true }
+            }
     }
 }
 
-/// Carte 16:9 : image du programme, logo, avancement ; titre et temps restant dessous.
+/// Carte 16:9 du direct : image du programme ou couleur de la chaîne, titre dessous.
 private struct OnAirCard: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.cardFocused) private var isFocused
     let channel: Channel
-    @State private var glow = Theme.Palette.moon
-
-    static let size = CGSize(width: 404, height: 222)
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            let now = context.date
-            let current = app.epg.nowNext(channel.id, at: now).now
-            VStack(alignment: .leading, spacing: 0) {
-                ArtworkView(channel: channel, programme: current, cornerLogo: CGSize(width: 92, height: 50)) { glow = $0 }
-                    .frame(width: Self.size.width, height: Self.size.height)
-                    .overlay(alignment: .bottom) {
-                        if let current { EdgeProgress(progress: current.progress(at: now)) }
-                    }
-                    .artworkFocus(glow: glow)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(current?.title ?? app.displayName(channel))
-                        .font(Theme.Typeface.programme(27)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                    Text(caption(current, now: now))
-                        .font(Theme.Typeface.body(21)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
-                }
-                .padding(.top, 18)
-                .offset(y: isFocused ? 8 : 0)
-                .animation(Theme.Motion.focus, value: isFocused)
+            let current = app.epg.nowNext(channel.id, at: context.date).now
+            let title = current?.title ?? app.displayName(channel)
+            VStack(alignment: .leading, spacing: 8) {
+                ProgrammeVisual(channel: channel, programme: current, size: Theme.Metrics.card)
+                    .selectionFrame(title: title)
+                CardCaption(text: title)
             }
-            .frame(width: Self.size.width, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(app.displayName(channel))
     }
-
-    private func caption(_ programme: Programme?, now: Date) -> String {
-        guard let programme else { return "Programme non communiqué" }
-        return RemainingTime.label(until: programme.end, from: now) ?? "Terminé"
-    }
 }
 
-/// Avancement posé sur le bord inférieur d'une image.
-struct EdgeProgress: View {
-    let progress: Double
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Rectangle().fill(Color.white.opacity(0.22))
-                Rectangle().fill(Theme.Palette.ember).frame(width: proxy.size.width * min(1, max(0, progress)))
-            }
-        }
-        .frame(height: 6)
-    }
-}
-
-/// « Reprendre » : films entamés et séries en cours (ouvre la fiche, prête à reprendre).
+/// « Reprendre la lecture » : films entamés et séries en cours (ouvre la fiche, prête à reprendre).
 private struct ContinueShelf: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     let entries: [WatchProgress.Entry]
     let focus: HomeFocus
+    @State private var opened: String?
 
     var body: some View {
         ShelfRow(title: "Reprendre la lecture") {
             ForEach(entries) { entry in
-                FocusReportingButton {
+                FocusReportingButton(wantsFocus: router.vodDetail == nil && opened == entry.key) {
+                    opened = entry.key
                     router.vodDetail = app.vod.detail(for: entry)
                 } onFocus: {
+                    opened = nil
                     focus.item = .entry(entry)
                 } label: {
                     ContinueCard(entry: entry)

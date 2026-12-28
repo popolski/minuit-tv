@@ -1,10 +1,9 @@
 import SwiftUI
 import MinuitCore
 
-/// Surcouche du lecteur, style « verre » :
-/// - en haut à gauche : tuile du logo, chaîne, métadonnées ; en haut à droite : DIRECT et heure ;
-/// - en bas : programme, progression, suivant ; boutons ronds à droite (mode commandes) ;
-/// - panneaux latéraux translucides (chaînes, programmes) et menus flottants.
+/// Surcouche du lecteur : l'image n'est jamais assombrie.
+/// - bandeau opaque en bas : chaîne, programme, progression, puis les boutons (mode commandes) ;
+/// - panneaux latéraux opaques : chaînes, programmes, audio et informations.
 struct PlayerOverlayView: View {
     let app: AppModel
     @Bindable var controller: PlaybackController
@@ -19,33 +18,22 @@ struct PlayerOverlayView: View {
             switch controller.panel {
             case .channels:
                 ChannelPanel(app: app, controller: controller)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .transition(.move(edge: .leading))
             case .programmes:
                 ProgrammePanel(app: app, controller: controller)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(.move(edge: .trailing))
             case .transport:
                 TransportPanel(controller: controller)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.opacity)
             case .tracks:
                 TracksPanel(controller: controller)
-                    .transition(.opacity)
+                    .transition(.move(edge: .trailing))
             case .none, .controls:
                 EmptyView()
             }
-            if let toast = controller.toast {
-                VStack {
-                    Text(toast)
-                        .font(Theme.Typeface.label(24))
-                        .foregroundStyle(Theme.Palette.textPrimary)
-                        .padding(.horizontal, 30).padding(.vertical, 14)
-                        .background(.ultraThinMaterial, in: Capsule())
-                    Spacer()
-                }
-                .padding(.top, Theme.Metrics.safeVertical + 10)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
+            if let toast = controller.toast { PlayerToast(text: toast) }
         }
-        .animation(Theme.Motion.panel, value: controller.panel)
+        .animation(Theme.Motion.standard, value: controller.panel)
         .animation(Theme.Motion.standard, value: controller.bannerVisible)
         .animation(Theme.Motion.standard, value: controller.toast)
     }
@@ -60,80 +48,133 @@ struct PlayerOverlayView: View {
         case .waitingForNetwork:
             TuningView(title: "En attente du réseau…", channel: nil)
         case .failed(let message):
-            FailureView(message: message, controller: controller)
+            PlayerFailure(message: message, detail: controller.failureDetail) {
+                Button("Réessayer") { controller.retry() }
+                Button("Autres chaînes") { controller.panel = .channels }
+                // « Réseau ou fournisseur ? » : le panneau Informations mesure les trois.
+                Button("Tester la connexion") { controller.panel = .tracks }
+            }
         case .idle, .playing:
             if controller.isBuffering {
-                VStack(spacing: 22) {
+                VStack(spacing: 24) {
                     ProgressView().scaleEffect(1.4).tint(Theme.Palette.textPrimary)
-                    if controller.isReconnecting {
-                        Text("Reconnexion au fournisseur…").font(Theme.Typeface.label(24))
-                            .foregroundStyle(Theme.Palette.textPrimary)
-                            .padding(.horizontal, 22).padding(.vertical, 10)
-                            .background(Capsule().fill(Theme.Palette.night.opacity(0.6)))
-                    }
+                    if controller.isReconnecting { PlayerNotice(text: "Reconnexion au fournisseur…") }
                 }
             }
         }
     }
 }
 
-// MARK: - États
+// MARK: - Éléments communs aux deux lecteurs
+
+/// Bandeau opaque au bas de l'écran.
+struct PlayerPanel<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 0) { content }
+                .padding(.horizontal, Theme.Metrics.safeHorizontal)
+                .padding(.top, 28)
+                .padding(.bottom, Theme.Metrics.safeVertical)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.Palette.background)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Titre du programme ou du film dans un lecteur.
+struct PlayerTitle: View {
+    let text: String
+    var width: CGFloat = 1160
+
+    var body: some View {
+        TitleText(text: text, size: 72, lineHeight: 80, width: width, maxLines: 1, minSize: 48)
+    }
+}
+
+/// Panneau latéral opaque, sur toute la hauteur.
+struct SidePanel<Content: View>: View {
+    let edge: HorizontalEdge
+    let width: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .padding(.top, Theme.Metrics.safeVertical)
+            .padding(edge == .leading ? .leading : .trailing, Theme.Metrics.safeHorizontal - 28)
+            .padding(edge == .leading ? .trailing : .leading, 28)
+            .frame(width: width)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(Theme.Palette.background)
+            .frame(maxWidth: .infinity, alignment: edge == .leading ? .leading : .trailing)
+            .ignoresSafeArea()
+    }
+}
+
+/// Court message posé sur la vidéo.
+struct PlayerNotice: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary)
+            .padding(.horizontal, 32).frame(height: 72)
+            .background(RoundedRectangle(cornerRadius: Theme.Metrics.rowRadius).fill(Theme.Palette.background))
+    }
+}
+
+struct PlayerToast: View {
+    let text: String
+
+    var body: some View {
+        PlayerNotice(text: text)
+            .padding(.top, Theme.Metrics.safeVertical)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea()
+            .transition(.opacity)
+    }
+}
+
+/// Lecture impossible : message, détail technique, actions.
+struct PlayerFailure<Actions: View>: View {
+    let message: String
+    var detail: String?
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        VStack(spacing: 48) {
+            VStack(spacing: 24) {
+                Text(message).font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary)
+                if let detail, !detail.isEmpty {
+                    Text(detail).font(.system(size: 24, design: .monospaced))
+                        .foregroundStyle(Theme.Palette.textSecondary).lineLimit(3)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 1300)
+            HStack(spacing: 24) { actions }.buttonStyle(ActionButtonStyle())
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { AppBackground() }
+        .ignoresSafeArea()
+    }
+}
 
 private struct TuningView: View {
     var title: String?
     var channel: Channel?
 
     var body: some View {
-        VStack(spacing: 26) {
-            if let channel { ChannelLogoView(channel: channel, size: CGSize(width: 240, height: 134)) }
+        VStack(spacing: 32) {
+            if let channel { ChannelLogoView(channel: channel, size: CGSize(width: 320, height: 140)) }
             ProgressView().tint(Theme.Palette.textPrimary)
             if let title {
-                Text(title).font(Theme.Typeface.label(24)).foregroundStyle(Theme.Palette.textSecondary)
+                Text(title).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary)
             }
         }
         .padding(48)
-    }
-}
-
-private struct FailureView: View {
-    let message: String
-    let controller: PlaybackController
-
-    var body: some View {
-        ZStack {
-            Theme.Palette.night.opacity(0.8).ignoresSafeArea()
-            VStack(spacing: 30) {
-                Image(systemName: "antenna.radiowaves.left.and.right.slash")
-                    .font(.system(size: 64, weight: .light))
-                    .foregroundStyle(Theme.Palette.ember)
-                Text(message).font(Theme.Typeface.title(38)).multilineTextAlignment(.center)
-                    .foregroundStyle(Theme.Palette.textPrimary)
-                if let detail = controller.failureDetail, !detail.isEmpty {
-                    Text(detail).font(.system(size: 19, design: .monospaced))
-                        .foregroundStyle(Theme.Palette.textTertiary)
-                        .multilineTextAlignment(.center).lineLimit(3)
-                }
-                HStack(spacing: 24) {
-                    Button { controller.retry() } label: {
-                        Label("Réessayer", systemImage: "arrow.clockwise").font(Theme.Typeface.label(24)).primaryText()
-                    }
-                    .buttonStyle(GlassRowButtonStyle(cornerRadius: 40, horizontalPadding: 34, verticalPadding: 16))
-                    .fixedSize()
-                    Button { controller.panel = .channels } label: {
-                        Label("Autres chaînes", systemImage: "list.bullet").font(Theme.Typeface.label(24)).primaryText()
-                    }
-                    .buttonStyle(GlassRowButtonStyle(cornerRadius: 40, horizontalPadding: 34, verticalPadding: 16))
-                    .fixedSize()
-                    // « Réseau ou fournisseur ? » : le panneau Informations mesure les trois.
-                    Button { controller.panel = .tracks } label: {
-                        Label("Tester la connexion", systemImage: "network").font(Theme.Typeface.label(24)).primaryText()
-                    }
-                    .buttonStyle(GlassRowButtonStyle(cornerRadius: 40, horizontalPadding: 34, verticalPadding: 16))
-                    .fixedSize()
-                }
-            }
-            .frame(maxWidth: 1100)
-        }
     }
 }
 
@@ -152,10 +193,41 @@ private struct LiveChrome: View {
                 // Programme à la position regardée (en retard après une pause), pas à l'heure murale.
                 let watched = context.date.addingTimeInterval(-delay)
                 let (current, next) = app.epg.nowNext(channel.id, at: watched)
-                VStack(spacing: 0) {
-                    top(channel: channel, current: current, now: context.date, delay: delay)
-                    Spacer()
-                    bottom(current: current, next: next, now: watched, live: context.date)
+                PlayerPanel {
+                    HStack(spacing: 20) {
+                        DottedLine(parts: line(channel, delay: delay))
+                        if app.isFavorite(channel.id) {
+                            Image(systemName: "star.fill").font(.system(size: 26)).foregroundStyle(Theme.Palette.textPrimary)
+                                .accessibilityLabel("Favori")
+                        }
+                        Spacer(minLength: 20)
+                        Text(context.date.clockText).font(Theme.Typeface.button.monospacedDigit())
+                            .foregroundStyle(Theme.Palette.textPrimary).fixedSize()
+                    }
+                    .frame(height: 44)
+                    HStack(alignment: .lastTextBaseline, spacing: 24) {
+                        PlayerTitle(text: current?.title ?? "Programme non communiqué")
+                        Spacer(minLength: 0)
+                        if let next {
+                            Text("Ensuite à \(next.start.clockText) · \(next.title)").font(Theme.Typeface.meta)
+                                .foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
+                        }
+                    }
+                    if let current {
+                        HStack(alignment: .top, spacing: 32) {
+                            Text(current.start.clockText).frame(height: 36)
+                            LiveProgressBar(programme: current, watched: watched, live: context.date)
+                            Text(current.end.clockText).frame(height: 36)
+                        }
+                        .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textPrimary)
+                        .padding(.top, 16)
+                    }
+                    if showsControls {
+                        ControlButtons(app: app, controller: controller).padding(.top, 32)
+                    } else {
+                        Text(remoteHint(delayed: delay >= 1)).font(Theme.Typeface.meta)
+                            .foregroundStyle(Theme.Palette.textSecondary).lineLimit(1).padding(.top, 20)
+                    }
                 }
                 .onAppear { app.epg.ensureFresh([channel.id]) }
             }
@@ -163,46 +235,14 @@ private struct LiveChrome: View {
         .ignoresSafeArea()
     }
 
-    private func top(channel: Channel, current: Programme?, now: Date, delay: TimeInterval) -> some View {
-        HStack(alignment: .top, spacing: 22) {
-            ChannelLogoView(channel: channel, size: CGSize(width: 132, height: 74))
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 12) {
-                    if let number = channel.number {
-                        Text("\(number)").font(Theme.Typeface.time(28)).foregroundStyle(Theme.Palette.textSecondary)
-                    }
-                    Text(app.displayName(channel)).font(Theme.Typeface.label(32)).foregroundStyle(Theme.Palette.textPrimary)
-                    if app.isFavorite(channel.id) {
-                        Image(systemName: "star.fill").font(.system(size: 20)).foregroundStyle(Theme.Palette.moon)
-                    }
-                }
-                Text(metaLine(channel: channel))
-                    .font(Theme.Typeface.caption(22)).foregroundStyle(Theme.Palette.textSecondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 10) {
-                HStack(spacing: 14) {
-                    if controller.isPaused {
-                        Label("En pause", systemImage: "pause.fill").font(Theme.Typeface.caption(21))
-                            .foregroundStyle(Theme.Palette.textPrimary)
-                    }
-                    LiveMark(size: 25)
-                    if let label = LiveDelayClock.label(delay) {
-                        // Retard sur le direct, en braise : le temps réel est la référence.
-                        Text(label).font(Theme.Typeface.time(28)).foregroundStyle(Theme.Palette.ember)
-                    }
-                }
-                Text(now.clockText).font(Theme.Typeface.time(30)).foregroundStyle(Theme.Palette.textPrimary)
-                if !showsControls {
-                    Text(remoteHint(delayed: delay >= 1))
-                        .font(Theme.Typeface.caption(19)).foregroundStyle(Theme.Palette.textTertiary)
-                }
-            }
-        }
-        .padding(.horizontal, Theme.Metrics.safeHorizontal)
-        .padding(.top, Theme.Metrics.safeVertical)
-        .padding(.bottom, 60)
-        .background(Theme.Palette.scrimTop)
+    /// « 7 · Sève 7 », état (direct, pause, retard), qualité, catégorie.
+    private func line(_ channel: Channel, delay: TimeInterval) -> [String] {
+        let name = [channel.number.map(String.init), app.displayName(channel)].compactMap { $0 }.joined(separator: " · ")
+        let late = LiveDelayClock.label(delay)
+        let state = controller.isPaused ? "En pause" : (late == nil ? "En direct" : "En différé")
+        let category = channel.categoryIDs.first.flatMap { id in app.library.categories.first { $0.id == id }?.name }
+        return [name, [state, late].compactMap { $0 }.joined(separator: " "),
+                QualityBadge.parse(channel.name)?.rawValue, category].compactMap { $0 }
     }
 
     /// Rappel discret des gestes utiles dans l'état courant.
@@ -210,45 +250,6 @@ private struct LiveChrome: View {
         if controller.isPaused { return "Lecture/Pause : reprendre · Retour : revenir au direct" }
         if delayed { return "Retour : revenir au direct · Clic : commandes" }
         return "▲▼ Zapper · ◀ Chaînes · ▶ Programmes · Clic : commandes"
-    }
-
-    private func metaLine(channel: Channel) -> String {
-        var parts: [String] = []
-        if let category = channel.categoryIDs.first.flatMap({ id in app.library.categories.first { $0.id == id } }) {
-            parts.append(category.name)
-        }
-        if let quality = QualityBadge.parse(channel.name) { parts.append(quality.rawValue) }
-        return parts.joined(separator: " · ")
-    }
-
-    private func bottom(current: Programme?, next: Programme?, now: Date, live: Date) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let current {
-                Text(current.title).font(Theme.Typeface.hero(72)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
-                HStack(alignment: .top, spacing: 18) {
-                    Text(current.start.clockText).font(Theme.Typeface.time(22))
-                    LiveProgressBar(programme: current, watched: now, live: live)
-                    Text(current.end.clockText).font(Theme.Typeface.time(22))
-                }
-                .foregroundStyle(Theme.Palette.textSecondary)
-            } else {
-                Text("Programme non communiqué").font(Theme.Typeface.programme(36)).foregroundStyle(Theme.Palette.textSecondary)
-            }
-            HStack(alignment: .bottom) {
-                if let next {
-                    Text("Ensuite à \(next.start.clockText) · \(next.title)")
-                        .font(Theme.Typeface.body(24)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
-                }
-                Spacer()
-                if showsControls {
-                    ControlButtons(app: app, controller: controller)
-                }
-            }
-        }
-        .padding(.horizontal, Theme.Metrics.safeHorizontal)
-        .padding(.bottom, Theme.Metrics.safeVertical)
-        .padding(.top, 120)
-        .background(Theme.Palette.scrimBottom)
     }
 }
 
@@ -263,164 +264,135 @@ private struct LiveProgressBar: View {
         let position = programme.progress(at: watched)
         let edge = programme.progress(at: live)
         let delayed = live.timeIntervalSince(watched) >= 1
-        VStack(spacing: 10) {
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.Palette.textPrimary.opacity(0.2))
+        VStack(spacing: 0) {
+            ProgressLine(progress: position, knob: 30)
+                .background {
                     if delayed {
-                        Capsule().fill(Theme.Palette.ember.opacity(0.35)).frame(width: width * edge)
-                    }
-                    Capsule().fill(Theme.Palette.ember).frame(width: width * position)
-                    if delayed {
-                        Capsule().fill(Theme.Palette.ember).frame(width: 4, height: 18).offset(x: width * edge - 2)
-                        Circle().fill(Theme.Palette.textPrimary).frame(width: 18, height: 18).offset(x: width * position - 9)
+                        // Visible au-delà du curseur : ce qui est déjà en mémoire.
+                        GeometryReader { proxy in
+                            Capsule().fill(Theme.Palette.textSecondary)
+                                .frame(width: proxy.size.width * edge, height: 20)
+                                .frame(maxHeight: .infinity)
+                        }
                     }
                 }
-                .frame(height: 6)
-                .frame(maxHeight: .infinity)
-            }
-            .frame(height: 18)
+                .frame(height: 36)
             if delayed {
                 GeometryReader { proxy in
                     let width = proxy.size.width
                     ZStack(alignment: .leading) {
-                        Text("\(watched.clockText) vous").font(Theme.Typeface.time(19)).foregroundStyle(Theme.Palette.textPrimary)
-                            .fixedSize().offset(x: max(0, width * position - 50))
-                        Text("\(live.clockText) direct").font(Theme.Typeface.time(19)).foregroundStyle(Theme.Palette.ember)
-                            .fixedSize().offset(x: min(width - 110, max(width * position + 90, width * edge - 20)))
+                        Text("\(watched.clockText) vous").foregroundStyle(Theme.Palette.textPrimary)
+                            .fixedSize().offset(x: min(width - 300, max(0, width * position - 60)))
+                        Text("\(live.clockText) direct").foregroundStyle(Theme.Palette.textSecondary)
+                            .fixedSize().offset(x: min(width - 140, max(width * position + 90, width * edge - 40)))
                     }
+                    .font(Theme.Typeface.small.monospacedDigit())
                 }
-                .frame(height: 24)
+                .frame(height: 32)
             }
         }
     }
 }
 
-/// Boutons ronds du lecteur, avec libellé du bouton focalisé et menu « Plus ».
+/// Boutons du lecteur, nommés, et menu « Plus ».
 private struct ControlButtons: View {
     let app: AppModel
     let controller: PlaybackController
 
-    enum Item: Hashable { case channels, programmes, audio, favorite, fill, more }
+    enum Item: Hashable { case pause, channels, programmes, audio, favorite, fill, more }
 
     @FocusState private var focused: Item?
     @State private var menuOpen = false
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 14) {
+        HStack(spacing: 16) {
+            button(.pause, controller.isPaused ? "Lecture" : "Pause", controller.isPaused ? "play.fill" : "pause.fill") {
+                controller.togglePlayPause()
+            }
+            button(.channels, "Chaînes", "list.bullet") { controller.panel = .channels }
+            button(.programmes, "Programmes", "calendar") { controller.panel = .programmes }
+            button(.audio, "Audio", "speaker.wave.2") { controller.panel = .tracks }
+                .accessibilityLabel("Audio et informations")
+            button(.favorite, "Favori", isFavorite ? "star.fill" : "star") {
+                guard let id = controller.displayedChannel else { return }
+                app.toggleFavorite(id)
+                controller.showToast(app.isFavorite(id) ? "Ajoutée aux favoris" : "Retirée des favoris")
+            }
+            .accessibilityLabel(isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
+            button(.fill, "Image", controller.fillsScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
+                controller.toggleFillMode()
+            }
+            .accessibilityLabel(controller.fillsScreen ? "Image ajustée" : "Image plein écran")
+            Button("Plus") { menuOpen = true }
+                .focused($focused, equals: .more)
+        }
+        .buttonStyle(ActionButtonStyle(horizontalPadding: 24))
+        .disabled(menuOpen)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottomTrailing) {
             if menuOpen {
-                MoreMenu(controller: controller) { menuOpen = false }
-                    .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
+                MoreMenu(controller: controller, close: closeMenu)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .offset(y: -112)
             }
-            Text(label(for: focused))
-                .font(Theme.Typeface.caption(21)).foregroundStyle(Theme.Palette.textPrimary)
-                .opacity(focused == nil || menuOpen ? 0 : 1)
-            HStack(spacing: 22) {
-                button(.channels, "list.bullet") { controller.panel = .channels }
-                button(.programmes, "calendar") { controller.panel = .programmes }
-                button(.audio, "waveform") { controller.panel = .tracks }
-                button(.favorite, isFavorite ? "star.fill" : "star") {
-                    guard let id = controller.displayedChannel else { return }
-                    app.toggleFavorite(id)
-                    controller.showToast(app.isFavorite(id) ? "Ajoutée aux favoris" : "Retirée des favoris")
-                }
-                button(.fill, controller.fillsScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
-                    controller.toggleFillMode()
-                }
-                button(.more, "ellipsis") { withAnimation(Theme.Motion.panel) { menuOpen.toggle() } }
-            }
-            .disabled(menuOpen)
         }
-        .defaultFocus($focused, Item.channels)
+        .defaultFocus($focused, Item.pause)
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if focused == nil { focused = .pause } } }
         .onExitCommand {
-            if menuOpen { withAnimation(Theme.Motion.panel) { menuOpen = false } } else { controller.panel = .none }
+            if menuOpen { closeMenu() } else { controller.panel = .none }
         }
+    }
+
+    private func closeMenu() {
+        menuOpen = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { focused = .more }
     }
 
     private var isFavorite: Bool {
         controller.displayedChannel.map { app.isFavorite($0) } ?? false
     }
 
-    private func label(for item: Item?) -> String {
-        switch item {
-        case .channels: return "Chaînes"
-        case .programmes: return "Programmes"
-        case .audio: return "Audio et informations"
-        case .favorite: return isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"
-        case .fill: return controller.fillsScreen ? "Image ajustée" : "Image plein écran"
-        case .more: return "Plus"
-        case nil: return " "
-        }
-    }
-
-    private func button(_ item: Item, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol) }
-            .buttonStyle(RoundIconButtonStyle())
+    private func button(_ item: Item, _ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: symbol) }
             .focused($focused, equals: item)
     }
 }
 
-/// Menu flottant « Plus ».
+/// Menu « Plus », au-dessus des boutons.
 private struct MoreMenu: View {
     let controller: PlaybackController
     let close: () -> Void
     @FocusState private var first: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            row("Recharger la chaîne", "arrow.clockwise") { controller.reloadCurrent() }
+        VStack(alignment: .leading, spacing: 2) {
+            row("Recharger la chaîne") { controller.reloadCurrent() }
                 .focused($first)
-            row("Chaîne précédente", "arrow.uturn.backward") { controller.recallPreviousChannel() }
+            row("Chaîne précédente") { controller.recallPreviousChannel() }
             ForEach(controller.otherVariants) { variant in
-                row("Version \(PlaybackController.qualityLabel(variant))", "rectangle.stack") { controller.switchVariant(to: variant.id) }
+                row("Version \(PlaybackController.qualityLabel(variant))") { controller.switchVariant(to: variant.id) }
             }
-            row("Fermer le menu", "xmark") {}
+            row("Fermer le menu") {}
         }
-        .padding(12)
+        .padding(16)
         .frame(width: 560)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.ultraThinMaterial))
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.Palette.night.opacity(0.55)))
-        .onAppear { first = true }
+        .background(RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius).fill(Theme.Palette.background))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius).strokeBorder(Theme.Palette.separator, lineWidth: 2))
+        .onAppear { DispatchQueue.main.async { first = true } }
     }
 
-    private func row(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, action: @escaping () -> Void) -> some View {
         Button {
             action()
             close()
         } label: {
-            HStack {
-                Text(title).font(Theme.Typeface.label(24)).primaryText()
-                Spacer()
-                Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).secondaryText()
-            }
+            Text(title).listFont().primaryText().lineLimit(1)
         }
-        .buttonStyle(GlassRowButtonStyle(horizontalPadding: 22, verticalPadding: 14))
+        .buttonStyle(RowButtonStyle(height: 80, horizontalPadding: 24))
     }
 }
 
 // MARK: - Panneau des chaînes (mini-guide)
-
-private struct GlassPanel<Content: View>: View {
-    let edge: HorizontalEdge
-    let width: CGFloat
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        HStack(spacing: 0) {
-            if edge == .trailing { Spacer() }
-            content
-                .padding(.vertical, Theme.Metrics.safeVertical)
-                .padding(.horizontal, 36)
-                .frame(width: width)
-                .frame(maxHeight: .infinity)
-                .background(.ultraThinMaterial)
-                .background(Theme.Palette.night.opacity(0.55))
-            if edge == .leading { Spacer() }
-        }
-        .ignoresSafeArea()
-    }
-}
 
 private struct ChannelPanel: View {
     let app: AppModel
@@ -429,48 +401,34 @@ private struct ChannelPanel: View {
 
     var body: some View {
         let channels = app.channels(in: controller.zapContext)
-        GlassPanel(edge: .leading, width: 900) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 10) {
-                    Text(title).font(Theme.Typeface.display(44)).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-                }
-                .padding(.leading, 14)
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: 8) {
-                            ForEach(channels) { channel in
-                                Button { controller.playLive(channel.id); controller.panel = .none } label: {
-                                    ChannelRowContent(channel: channel, isCurrent: channel.id == controller.displayedChannel)
-                                }
-                                .buttonStyle(PlainRowButtonStyle())
-                                .focused($focused, equals: channel.id)
-                                .id(channel.id)
-                                .onAppear { app.epg.ensureFresh([channel.id]) }
+        SidePanel(edge: .leading, width: 960) {
+            Text(controller.zapContext.title(in: app)).font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary)
+                .lineLimit(1).frame(height: 56).padding(.leading, 28).padding(.bottom, 20)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(channels) { channel in
+                            Button { controller.playLive(channel.id); controller.panel = .none } label: {
+                                ChannelRowContent(channel: channel, isCurrent: channel.id == controller.displayedChannel, isDetailed: true)
                             }
+                            .buttonStyle(RowButtonStyle(separator: true))
+                            .focused($focused, equals: channel.id)
+                            .id(channel.id)
+                            .onAppear { app.epg.ensureFresh([channel.id]) }
                         }
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 10)
                     }
-                    .scrollClipDisabled()
-                    .defaultFocus($focused, controller.displayedChannel)
-                    .onAppear {
-                        guard let current = controller.displayedChannel else { return }
-                        proxy.scrollTo(current, anchor: .center)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { focused = current }
-                    }
+                    .padding(.bottom, Theme.Metrics.safeVertical)
+                }
+                .scrollIndicators(.hidden)
+                .defaultFocus($focused, controller.displayedChannel)
+                .onAppear {
+                    guard let current = controller.displayedChannel else { return }
+                    proxy.scrollTo(current, anchor: .center)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { focused = current }
                 }
             }
         }
         .onExitCommand { controller.panel = .none }
-    }
-
-    private var title: String {
-        switch controller.zapContext {
-        case .favorites: return "Favoris"
-        case .recents: return "Récentes"
-        case .category(let id): return app.library.categories.first { $0.id == id }?.name ?? "Chaînes"
-        case .all: return "Toutes les chaînes"
-        }
     }
 }
 
@@ -482,21 +440,15 @@ private struct ProgrammePanel: View {
     @FocusState private var focused: String?
 
     var body: some View {
-        GlassPanel(edge: .trailing, width: 940) {
-            VStack(alignment: .leading, spacing: 16) {
-                if let id = controller.displayedChannel, let channel = app.library.channel(id) {
-                    HStack(spacing: 18) {
-                        ChannelLogoView(channel: channel, size: CGSize(width: 110, height: 62))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(app.displayName(channel)).font(Theme.Typeface.label(28)).foregroundStyle(Theme.Palette.textPrimary)
-                            Text(channel.hasAnnouncedArchive ? "Replay annoncé sur \(channel.archive?.days ?? 0) jours" : "Pas de replay annoncé")
-                                .font(Theme.Typeface.caption()).foregroundStyle(Theme.Palette.textSecondary)
-                        }
-                    }
-                    .padding(.leading, 14)
-                    list(for: channel)
-                        .task { await app.epg.loadDetailed(channel.id) }
-                }
+        SidePanel(edge: .trailing, width: 1000) {
+            if let id = controller.displayedChannel, let channel = app.library.channel(id) {
+                Text(app.displayName(channel)).font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary)
+                    .lineLimit(1).frame(height: 56).padding(.leading, 28)
+                Text(channel.hasAnnouncedArchive ? "Replay annoncé sur \(channel.archive?.days ?? 0) jours" : "Pas de replay annoncé")
+                    .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary)
+                    .padding(.leading, 28).padding(.bottom, 20)
+                list(for: channel)
+                    .task { await app.epg.loadDetailed(channel.id) }
             }
         }
         .onExitCommand { controller.panel = .none }
@@ -513,7 +465,7 @@ private struct ProgrammePanel: View {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if programmes.isEmpty {
                         Text("Aucun programme communiqué pour cette chaîne.")
-                            .font(Theme.Typeface.body(24)).foregroundStyle(Theme.Palette.textSecondary).padding(24)
+                            .font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textSecondary).padding(28)
                     }
                     ForEach(programmes) { programme in
                         let availability = CatchupEvaluator.evaluate(programme: programme, channel: channel,
@@ -528,14 +480,14 @@ private struct ProgrammePanel: View {
                         } label: {
                             ProgrammeRow(programme: programme, availability: availability, now: now)
                         }
-                        .buttonStyle(PlainRowButtonStyle(horizontalPadding: 20, verticalPadding: 13))
+                        .buttonStyle(RowButtonStyle(height: 88, separator: true))
                         .focused($focused, equals: programme.id)
                         .id(programme.id)
                     }
                 }
-                .padding(10)
+                .padding(.bottom, Theme.Metrics.safeVertical)
             }
-            .scrollClipDisabled()
+            .scrollIndicators(.hidden)
             .defaultFocus($focused, currentID)
             .onAppear {
                 guard let currentID else { return }
@@ -553,38 +505,30 @@ struct ProgrammeRow: View {
     let now: Date
 
     var body: some View {
-        let dimmed = programme.hasEnded(at: now) && availability.window == nil
-        HStack(alignment: .center, spacing: 20) {
-            Text(programme.start.clockText).font(Theme.Typeface.time(23)).secondaryText()
-                .frame(width: 84, alignment: .leading)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(programme.title).font(Theme.Typeface.programme(26)).lineLimit(1)
-                    .modifier(DimmableText(dimmed: dimmed))
+        let isOver = programme.hasEnded(at: now) && availability.window == nil
+        HStack(spacing: 24) {
+            Text(programme.start.clockText).font(Theme.Typeface.meta).secondaryText()
+                .frame(width: 88, alignment: .leading)
+            VStack(alignment: .leading, spacing: 8) {
+                Group {
+                    if isOver { Text(programme.title).secondaryText() } else { Text(programme.title).primaryText() }
+                }
+                .listFont().lineLimit(1)
                 if programme.isAiring(at: now) {
-                    ProgressLine(progress: programme.progress(at: now), height: 3).frame(width: 300)
+                    ProgressLine(progress: programme.progress(at: now), height: 8).frame(width: 300)
                 }
             }
             Spacer(minLength: 0)
-            badge
+            if let badge { Text(badge).font(Theme.Typeface.small).fixedSize().secondaryText() }
         }
     }
 
-    @ViewBuilder private var badge: some View {
+    private var badge: String? {
         switch availability {
-        case .startOver:
-            MetaTag(text: "Depuis le début", systemImage: "backward.end.fill")
-        case .available:
-            MetaTag(text: "Replay", systemImage: "play.fill")
-        default:
-            if programme.isAiring(at: now) { MetaTag(text: "En cours") }
+        case .startOver: return "Depuis le début"
+        case .available: return "Replay"
+        default: return programme.isAiring(at: now) ? "En cours" : nil
         }
-    }
-}
-
-private struct DimmableText: ViewModifier {
-    let dimmed: Bool
-    func body(content: Content) -> some View {
-        if dimmed { content.tertiaryText() } else { content.primaryText() }
     }
 }
 
@@ -595,59 +539,51 @@ private struct TransportPanel: View {
     @FocusState private var focus: Int?
 
     var body: some View {
-        VStack {
-            Spacer()
+        PlayerPanel {
             if let archive = controller.archive {
                 let length = archive.original.programmeEnd.timeIntervalSince(archive.original.programmeStart)
-                VStack(alignment: .leading, spacing: 22) {
-                    HStack(spacing: 16) {
-                        StatusBadge(kind: archive.original.isStartOver ? .startOver : .replay)
-                        Text(archive.original.title).font(Theme.Typeface.hero(60)).lineLimit(1).minimumScaleFactor(0.65)
-                            .foregroundStyle(Theme.Palette.textPrimary)
-                    }
-                    HStack(spacing: 18) {
-                        Text(Self.format(controller.archivePosition)).font(Theme.Typeface.time())
-                        ProgressLine(progress: length > 0 ? controller.archivePosition / length : 0, tint: Theme.Palette.archive, height: 6)
-                        Text(Self.format(length)).font(Theme.Typeface.time())
-                    }
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    HStack(spacing: 22) {
-                        round(0, "backward.end.fill") { controller.restartArchiveFromBeginning() }
-                        round(1, "gobackward.5") { controller.seekArchive(by: -300) }
-                        round(2, "gobackward.30") { controller.seekArchive(by: -30) }
-                        round(3, controller.isPaused ? "play.fill" : "pause.fill") { controller.togglePlayPause() }
-                        round(4, "goforward.30") { controller.seekArchive(by: 30) }
-                        round(5, "goforward.5") { controller.seekArchive(by: 300) }
-                        Spacer()
-                        Button { controller.returnToLive() } label: {
-                            Label("Revenir au direct", systemImage: "dot.radiowaves.left.and.right")
-                                .font(Theme.Typeface.label(24)).primaryText()
-                        }
-                        .buttonStyle(GlassRowButtonStyle(cornerRadius: 40, horizontalPadding: 30, verticalPadding: 16))
-                        .fixedSize()
-                        .focused($focus, equals: 9)
-                    }
-                    if archive.format == .mpegts {
-                        Text("Archive à lecture séquentielle : les sauts se font par nouvelle requête (précision : 1 min).")
-                            .font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textTertiary)
-                    }
+                HStack {
+                    DottedLine(parts: [archive.original.isStartOver ? "Depuis le début" : "Replay",
+                                       controller.isPaused ? "En pause" : nil].compactMap { $0 })
+                    Spacer()
+                    Text(Date().clockText).font(Theme.Typeface.button.monospacedDigit()).foregroundStyle(Theme.Palette.textPrimary)
                 }
-                .padding(.horizontal, Theme.Metrics.safeHorizontal)
-                .padding(.bottom, Theme.Metrics.safeVertical)
-                .padding(.top, 120)
-                .background(Theme.Palette.scrimBottom.ignoresSafeArea())
+                .frame(height: 44)
+                PlayerTitle(text: archive.original.title, width: 1760)
+                HStack(spacing: 32) {
+                    Text(Self.format(controller.archivePosition))
+                    ProgressLine(progress: length > 0 ? controller.archivePosition / length : 0, knob: 30)
+                    Text(Self.format(length))
+                }
+                .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textPrimary)
+                .frame(height: 36).padding(.top, 16)
+                HStack(spacing: 16) {
+                    step(0, "Début") { controller.restartArchiveFromBeginning() }
+                    step(1, "− 5 min") { controller.seekArchive(by: -300) }
+                    step(2, "− 30 s") { controller.seekArchive(by: -30) }
+                    Button { controller.togglePlayPause() } label: {
+                        Label(controller.isPaused ? "Lecture" : "Pause", systemImage: controller.isPaused ? "play.fill" : "pause.fill")
+                    }
+                    .focused($focus, equals: 3)
+                    step(4, "+ 30 s") { controller.seekArchive(by: 30) }
+                    step(5, "+ 5 min") { controller.seekArchive(by: 300) }
+                    step(9, "Revenir au direct") { controller.returnToLive() }
+                }
+                .buttonStyle(ActionButtonStyle(horizontalPadding: 28))
+                .padding(.top, 32)
+                if archive.format == .mpegts {
+                    Text("Archive à lecture séquentielle : les sauts se font par nouvelle requête (précision : 1 min).")
+                        .font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary).padding(.top, 16)
+                }
             }
         }
-        .ignoresSafeArea()
         .defaultFocus($focus, 3)
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { focus = 3 } }
         .onExitCommand { controller.panel = .none }
     }
 
-    private func round(_ id: Int, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol) }
-            .buttonStyle(RoundIconButtonStyle(diameter: 84))
-            .focused($focus, equals: id)
+    private func step(_ id: Int, _ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action).focused($focus, equals: id)
     }
 
     static func format(_ seconds: TimeInterval) -> String {
@@ -657,9 +593,73 @@ private struct TransportPanel: View {
     }
 }
 
-// MARK: - Diagnostic « réseau ou fournisseur ? »
+// MARK: - Pistes audio et informations
 
-/// Trois vérifications (réseau local, Internet, serveur du fournisseur) et une conclusion.
+/// Titre de section dans un panneau latéral.
+struct PanelSection: View {
+    let title: String
+
+    var body: some View {
+        Text(title).font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary)
+            .frame(height: 56).padding(.leading, 28).padding(.bottom, 8)
+    }
+}
+
+/// Piste d'un panneau latéral ; la piste active porte une coche.
+struct TrackRow: View {
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 24) {
+                ChoiceLabel(title: title, isCurrent: isSelected).lineLimit(1)
+                Spacer(minLength: 0)
+                if isSelected {
+                    Image(systemName: "checkmark").font(.system(size: 28, weight: .bold)).primaryText()
+                        .accessibilityLabel("Sélectionné")
+                }
+            }
+        }
+        .buttonStyle(RowButtonStyle(height: 80, separator: true))
+    }
+}
+
+private struct TracksPanel: View {
+    let controller: PlaybackController
+
+    var body: some View {
+        SidePanel(edge: .trailing, width: 900) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    PanelSection(title: "Audio")
+                    let tracks = controller.audioTracks
+                    if tracks.isEmpty {
+                        Text("Une seule piste disponible.").font(Theme.Typeface.body)
+                            .foregroundStyle(Theme.Palette.textSecondary).padding(.leading, 28)
+                    }
+                    ForEach(tracks) { track in
+                        TrackRow(title: track.title, isSelected: track.isSelected) {
+                            controller.selectAudioTrack(track.id)
+                            controller.panel = .none
+                        }
+                    }
+                    PanelSection(title: "Informations").padding(.top, 40)
+                    Text(controller.technicalSummary).font(Theme.Typeface.meta)
+                        .foregroundStyle(Theme.Palette.textSecondary).padding(.horizontal, 28)
+                    ConnectionSection(controller: controller).padding(.top, 40)
+                }
+                .padding(.bottom, Theme.Metrics.safeVertical)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .onExitCommand { controller.panel = .none }
+    }
+}
+
+/// Diagnostic « réseau ou fournisseur ? » : trois vérifications (réseau local, Internet, serveur
+/// du fournisseur) et une conclusion.
 private struct ConnectionSection: View {
     let controller: PlaybackController
     @State private var check: PlaybackController.ConnectionCheck?
@@ -667,39 +667,36 @@ private struct ConnectionSection: View {
     @State private var unavailable = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Connexion").sectionHeader().padding(.leading, 22).padding(.top, 14)
-            if let check {
-                row("Réseau local", check.networkDetail, check.report.network)
-                row("Internet", check.internetDetail, check.report.internet)
-                row("Fournisseur", check.providerDetail, check.report.provider)
-                Text(check.report.conclusion).font(Theme.Typeface.body(22))
-                    .foregroundStyle(Theme.Palette.textPrimary).padding(.horizontal, 22).padding(.top, 4)
-            } else if unavailable {
-                Text("Diagnostic indisponible sans session.").font(Theme.Typeface.body(22))
-                    .foregroundStyle(Theme.Palette.textSecondary).padding(.horizontal, 22)
-            } else {
-                HStack(spacing: 14) {
-                    ProgressView().tint(Theme.Palette.textSecondary)
-                    Text("Mesure en cours…").font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textSecondary)
+        VStack(alignment: .leading, spacing: 12) {
+            PanelSection(title: "Connexion")
+            Group {
+                if let check {
+                    row("Réseau local", check.networkDetail, check.report.network)
+                    row("Internet", check.internetDetail, check.report.internet)
+                    row("Fournisseur", check.providerDetail, check.report.provider)
+                    Text(check.report.conclusion).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary).padding(.top, 8)
+                } else if unavailable {
+                    Text("Diagnostic indisponible sans session.").font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textSecondary)
+                } else {
+                    HStack(spacing: 20) {
+                        ProgressView().tint(Theme.Palette.textPrimary)
+                        Text("Mesure en cours…").font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textSecondary)
+                    }
                 }
-                .padding(.horizontal, 22)
             }
-            Button { Task { await run() } } label: {
-                Label("Tester à nouveau", systemImage: "arrow.clockwise").font(Theme.Typeface.label(22)).primaryText()
-            }
-            .buttonStyle(GlassRowButtonStyle(horizontalPadding: 22, verticalPadding: 12))
-            .disabled(running)
-            if let variant = controller.otherVariants.first {
-                Button {
-                    controller.panel = .none
-                    controller.switchVariant(to: variant.id)
-                } label: {
-                    Label("Essayer la version \(PlaybackController.qualityLabel(variant))", systemImage: "rectangle.stack")
-                        .font(Theme.Typeface.label(22)).primaryText()
+            .padding(.horizontal, 28)
+            VStack(alignment: .leading, spacing: 16) {
+                Button("Tester à nouveau") { Task { await run() } }
+                    .disabled(running)
+                if let variant = controller.otherVariants.first {
+                    Button("Essayer la version \(PlaybackController.qualityLabel(variant))") {
+                        controller.panel = .none
+                        controller.switchVariant(to: variant.id)
+                    }
                 }
-                .buttonStyle(GlassRowButtonStyle(horizontalPadding: 22, verticalPadding: 12))
             }
+            .buttonStyle(ActionButtonStyle(compact: true))
+            .padding(.leading, 28).padding(.top, 16)
         }
         .task { await run() }
     }
@@ -714,74 +711,30 @@ private struct ConnectionSection: View {
     }
 
     private func row(_ title: String, _ detail: String, _ status: ConnectionReport.Status) -> some View {
-        HStack(spacing: 14) {
-            Circle().fill(color(status)).frame(width: 12, height: 12)
-            Text(title).font(Theme.Typeface.label(22)).foregroundStyle(Theme.Palette.textPrimary)
+        HStack(spacing: 20) {
+            Text(title).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary).fixedSize()
             Spacer()
-            Text(detail).font(Theme.Typeface.caption(20)).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
-            // Un mot en plus de la couleur : l'état se lit sans distinguer les teintes.
-            Text(word(status)).font(Theme.Typeface.section(18)).foregroundStyle(color(status))
+            Text(detail).font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
+            // Un pictogramme et un mot : l'état se lit sans couleur.
+            Label(word(status), systemImage: symbol(status)).font(Theme.Typeface.compactButton)
+                .foregroundStyle(Theme.Palette.textPrimary).fixedSize()
         }
-        .padding(.horizontal, 22)
+        .frame(height: 48)
     }
 
     private func word(_ status: ConnectionReport.Status) -> String {
         switch status {
         case .ok: return "OK"
-        case .slow: return "LENT"
-        case .failed: return "ÉCHEC"
+        case .slow: return "Lent"
+        case .failed: return "Échec"
         }
     }
 
-    private func color(_ status: ConnectionReport.Status) -> Color {
+    private func symbol(_ status: ConnectionReport.Status) -> String {
         switch status {
-        case .ok: return .green
-        case .slow: return .orange
-        case .failed: return Theme.Palette.danger
+        case .ok: return "checkmark"
+        case .slow: return "tortoise.fill"
+        case .failed: return "xmark"
         }
-    }
-}
-
-// MARK: - Pistes audio et informations
-
-private struct TracksPanel: View {
-    let controller: PlaybackController
-
-    var body: some View {
-        VStack {
-            Spacer()
-            HStack {
-                Spacer()
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Audio").sectionHeader().padding(.leading, 22)
-                    let tracks = controller.audioTracks
-                    if tracks.isEmpty {
-                        Text("Une seule piste disponible.").font(Theme.Typeface.body(24))
-                            .foregroundStyle(Theme.Palette.textSecondary).padding(.leading, 22)
-                    }
-                    ForEach(tracks) { track in
-                        Button { controller.selectAudioTrack(track.id); controller.panel = .none } label: {
-                            HStack {
-                                Text(track.title).font(Theme.Typeface.label(24)).primaryText()
-                                Spacer()
-                                if track.isSelected { Image(systemName: "checkmark").primaryText() }
-                            }
-                        }
-                        .buttonStyle(GlassRowButtonStyle(horizontalPadding: 22, verticalPadding: 14))
-                    }
-                    Text("Informations").sectionHeader().padding(.leading, 22).padding(.top, 14)
-                    Text(controller.technicalSummary).font(Theme.Typeface.caption(20))
-                        .foregroundStyle(Theme.Palette.textSecondary).padding(.horizontal, 22)
-                    ConnectionSection(controller: controller)
-                }
-                .padding(18)
-                .frame(width: 720)
-                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.ultraThinMaterial))
-                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.Palette.night.opacity(0.55)))
-            }
-        }
-        .padding(.horizontal, Theme.Metrics.safeHorizontal)
-        .padding(.bottom, Theme.Metrics.safeVertical + 120)
-        .onExitCommand { controller.panel = .none }
     }
 }

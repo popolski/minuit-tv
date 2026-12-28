@@ -43,4 +43,20 @@ final class PresentationTests: XCTestCase {
         XCTAssertEqual(LogoTile.style(for: .init(edgeOpacity: 0, edgeColor: red, edgeVariance: 0, contentLuminance: 0.2)), .light)
         XCTAssertEqual(LogoTile.RGB(r: 1, g: 1, b: 1).luminance, 1, accuracy: 0.0001)
     }
+
+    func testOnlySingleColourDarkLogosAreTinted() {
+        let c = LogoTile.RGB(r: 0, g: 0, b: 0)
+        XCTAssertTrue(LogoTile.canBeTinted(.init(edgeOpacity: 0, edgeColor: c, edgeVariance: 0, contentLuminance: 0.1, contentSpread: 0.02)))
+        XCTAssertFalse(LogoTile.canBeTinted(.init(edgeOpacity: 0, edgeColor: c, edgeVariance: 0, contentLuminance: 0.3, contentSpread: 0.3)),
+                       "un logo à plusieurs couleurs garde les siennes")
+        XCTAssertFalse(LogoTile.canBeTinted(.init(edgeOpacity: 0, edgeColor: c, edgeVariance: 0, contentLuminance: 0.9, contentSpread: 0)))
+        XCTAssertFalse(LogoTile.canBeTinted(.init(edgeOpacity: 1, edgeColor: c, edgeVariance: 0, contentLuminance: 0.1, contentSpread: 0)))
+    }
+
+    func testChannelColourIsStableSharedByVariantsAndReadable() {
+        XCTAssertEqual(ChannelColor.color(for: "FR: Horizon FHD"), ChannelColor.color(for: "FR: Horizon 4K"))
+        XCTAssertEqual(ChannelColor.color(for: "Horizon"), ChannelColor.color(for: "Horizon"))
+        XCTAssertGreaterThan(Set((1...40).map { ChannelColor.color(for: "Chaîne \($0)").r }).count, 5, "les chaînes se répartissent")
+        for colour in ChannelColor.palette { XCTAssertLessThan(colour.luminance, 0.36, "assez sombre pour un logo ivoire") }
+    }
 }

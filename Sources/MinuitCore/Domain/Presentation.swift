@@ -83,12 +83,15 @@ public enum LogoTile {
         public var edgeVariance: Double
         /// Luminance moyenne des pixels opaques de tout le logo.
         public var contentLuminance: Double
+        /// Écart moyen des pixels opaques à leur couleur moyenne (0 = une seule couleur).
+        public var contentSpread: Double
 
-        public init(edgeOpacity: Double, edgeColor: RGB, edgeVariance: Double, contentLuminance: Double) {
+        public init(edgeOpacity: Double, edgeColor: RGB, edgeVariance: Double, contentLuminance: Double, contentSpread: Double = 1) {
             self.edgeOpacity = edgeOpacity
             self.edgeColor = edgeColor
             self.edgeVariance = edgeVariance
             self.contentLuminance = contentLuminance
+            self.contentSpread = contentSpread
         }
     }
 
@@ -106,5 +109,30 @@ public enum LogoTile {
             return .solid(stats.edgeColor)
         }
         return stats.contentLuminance >= 0.6 ? .dark : .light
+    }
+
+    /// Logo détouré sombre et d'une seule couleur : illisible sur le fond noir, il peut être
+    /// dessiné en ivoire sans perdre sa forme. Un logo à plusieurs couleurs garde les siennes.
+    public static func canBeTinted(_ stats: Statistics) -> Bool {
+        style(for: stats) == .light && stats.edgeOpacity < 0.85 && stats.contentSpread <= 0.12
+    }
+}
+
+/// Couleur d'une chaîne quand son programme n'a pas d'image : sobre, assez sombre pour un logo
+/// ivoire, et toujours la même d'un écran et d'un lancement à l'autre.
+public enum ChannelColor {
+    /// Teintes de la direction artistique (bordeaux, sapin, prune, olive des maquettes) et leurs voisines.
+    public static let palette: [LogoTile.RGB] = [0x620010, 0x24594A, 0x5C2835, 0x515E19, 0x1F4A5C,
+                                                 0x8E2F1C, 0x6A4714, 0x3E3A5E, 0x74402A, 0x2F4F33].map { hex in
+        LogoTile.RGB(r: Double((hex >> 16) & 0xFF) / 255, g: Double((hex >> 8) & 0xFF) / 255, b: Double(hex & 0xFF) / 255)
+    }
+
+    /// Même couleur pour toutes les versions d'une chaîne (HD, FHD, 4K).
+    public static func color(for name: String) -> LogoTile.RGB {
+        let key = ChannelVariants.key(for: name) ?? SearchNormalizer.normalize(name)
+        // FNV-1a : `Hasher` change à chaque lancement.
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in key.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
+        return palette[Int((hash >> 32) % UInt64(palette.count))]
     }
 }

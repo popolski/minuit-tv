@@ -63,93 +63,161 @@ final class MinuitUITests: XCTestCase {
     }
 
     private func waitForCatalog() {
-        // Liste des chaînes, ou grille « À l'antenne » sur un appareil déjà utilisé.
-        let list = app.descendants(matching: .any)["channel-101"]
         let onAir = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'onair-'")).firstMatch
-        let deadline = Date().addingTimeInterval(30)
-        while !list.exists && !onAir.exists && Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
-        XCTAssertTrue(list.exists || onAir.exists, "catalogue de démonstration absent")
+        XCTAssertTrue(onAir.waitForExistence(timeout: 30), "catalogue de démonstration absent")
     }
 
-    /// Va dans le menu de gauche, choisit « Toutes les chaînes », puis revient à droite
-    /// jusqu'à la liste des chaînes.
-    private func focusChannelList() {
+    /// Ouvre un onglet depuis le menu du haut ; le focus reste sur le menu.
+    private func openTab(_ id: String) {
         var n = 0
-        while focusedID().hasPrefix("nav-") && n < 3 { press(.down); n += 1 }
-        // Depuis la barre du haut, le focus arrive dans le contenu ou dans le menu.
+        while !focusedID().hasPrefix("nav-") && n < 4 { press(.menu); n += 1 }
         n = 0
-        while !focusedID().hasPrefix("sidebar-") && n < 6 { press(.left); n += 1 }
-        n = 0
-        while focusedID() != "sidebar-Toutes les chaînes" && n < 8 {
-            press(focusedID() == "sidebar-À l'antenne" ? .down : .up)
-            n += 1
-        }
-        screenshot("02a-menu-deplie")
-        Thread.sleep(forTimeInterval: 0.5)
-        n = 0
-        while !focusedID().hasPrefix("channel-") && n < 4 { press(.right); n += 1 }
-        log("focus dans la liste : \(focusedID())")
-        XCTAssertTrue(focusedID().hasPrefix("channel-"), "impossible d'atteindre la liste des chaînes")
+        while focusedID() != id && n < 7 { press(.right); n += 1 }
+        XCTAssertEqual(focusedID(), id, "onglet introuvable")
+        press(.select)
+        Thread.sleep(forTimeInterval: 1.5)
     }
+
+    /// Appuie jusqu'à ce que le focus porte un identifiant commençant par `prefix`.
+    @discardableResult
+    private func move(_ button: XCUIRemote.Button, until prefix: String, max: Int = 8) -> Bool {
+        var n = 0
+        while !focusedID().hasPrefix(prefix) && n < max { press(button); n += 1 }
+        return focusedID().hasPrefix(prefix)
+    }
+
+    /// Écran Chaînes, focus dans la liste « Toutes les chaînes ».
+    private func focusChannelList() {
+        openTab("nav-live")
+        move(.down, until: "sidebar-", max: 1)
+        if !focusedID().hasPrefix("sidebar-") { move(.left, until: "sidebar-", max: 3) }
+        move(.up, until: "sidebar-Toutes les chaînes")
+        XCTAssertEqual(focusedID(), "sidebar-Toutes les chaînes", "les catégories doivent être atteignables")
+        XCTAssertTrue(move(.right, until: "channel-", max: 2), "la liste des chaînes doit être atteignable")
+    }
+
+    // MARK: Accueil
 
     func testLaunchLandsOnMenu() {
         launch()
         waitForCatalog()
         Thread.sleep(forTimeInterval: 1)
-        log("focus au lancement : \(focusedID())")
         screenshot("01-lancement")
-        XCTAssertTrue(focusedID().hasPrefix("nav-"), "au lancement, le focus doit être sur la capsule de navigation")
-        assertOnScreen(app.buttons["nav-live"], "capsule de navigation au lancement")
+        XCTAssertTrue(focusedID().hasPrefix("nav-"), "au lancement, le focus doit être sur le menu")
+        assertOnScreen(app.buttons["nav-home"], "menu au lancement")
+        assertOnScreen(app.buttons["nav-settings"], "fin du menu au lancement")
     }
+
+    func testHome() {
+        launch(["-demoLastChannel"])
+        waitForCatalog()
+        press(.down)
+        XCTAssertEqual(focusedID(), "home-play", "le bouton Regarder est sous le menu")
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("02-accueil-regarder")
+        press(.down)
+        XCTAssertTrue(focusedID().hasPrefix("onair-"), "la rangée « À l'antenne » doit être focalisable")
+        for step in 1...6 {
+            Thread.sleep(forTimeInterval: 1)
+            screenshot("03-accueil-carte-\(step)")
+            press(.right)
+        }
+        press(.down)
+        press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("04-accueil-rangees")
+        press(.up)
+        press(.up)
+        XCTAssertTrue(focusedID().hasPrefix("onair-"), "Haut remonte d'une rangée à l'autre, sans sauter au bouton")
+        assertOnScreen(app.buttons["nav-home"], "menu, rangées défilées")
+        press(.menu)
+        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis l'accueil doit mener au menu")
+        press(.down)
+        press(.select)
+        Thread.sleep(forTimeInterval: 5)
+        assertRunning("Regarder")
+        screenshot("05-accueil-lecture")
+    }
+
+    // MARK: Chaînes et lecteur
 
     func testOpenChannelAndUseControls() {
         launch()
         waitForCatalog()
         focusChannelList()
-        screenshot("02-liste")
+        screenshot("10-chaines")
         press(.select)
-        Thread.sleep(forTimeInterval: 6)
+        Thread.sleep(forTimeInterval: 3)
         assertRunning("ouverture d'une chaîne (clic central)")
-        screenshot("03-lecteur")
+        screenshot("11-lecteur-bandeau")
         press(.select)
-        Thread.sleep(forTimeInterval: 2)
-        assertRunning("commandes du lecteur (clic central)")
-        screenshot("04-commandes")
-        press(.right)
-        assertRunning("déplacement dans les commandes")
-        press(.menu)
         Thread.sleep(forTimeInterval: 1)
-        assertRunning("fermeture des commandes (Retour)")
+        assertRunning("commandes du lecteur (clic central)")
+        screenshot("12-lecteur-commandes")
+        press(.right, times: 6)
+        press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("13-lecteur-plus")
+        press(.menu)
+        press(.left, times: 3)
+        press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        screenshot("14-lecteur-audio-informations")
+        press(.menu)
+        press(.left)
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("15-lecteur-chaines")
+        press(.menu)
+        assertRunning("fermeture des panneaux (Retour)")
+        press(.playPause)
+        Thread.sleep(forTimeInterval: 4)
+        screenshot("16-lecteur-pause")
+        press(.playPause)
         press(.down)
         Thread.sleep(forTimeInterval: 3)
         assertRunning("zapping (▼)")
-        press(.menu)
-        Thread.sleep(forTimeInterval: 2)
+        var n = 0
+        while !app.buttons["nav-live"].exists && n < 4 { press(.menu); Thread.sleep(forTimeInterval: 1); n += 1 }
         assertRunning("fermeture du lecteur (Retour)")
-        screenshot("05-retour-liste")
+        screenshot("17-retour-liste")
     }
 
-    /// Appareil déjà utilisé : la liste démarre sur la dernière chaîne (en bas). La barre du
-    /// haut doit rester visible et atteignable.
+    /// Appareil déjà utilisé : liste défilée ; le menu doit rester visible et atteignable.
     func testTopBarStaysVisibleWithScrolledList() {
         launch(["-demoLastChannel"])
         waitForCatalog()
-        Thread.sleep(forTimeInterval: 1)
-        screenshot("06-lancement-appareil-utilise")
         focusChannelList()
-        var n = 0
-        while focusedID() != "channel-501" && n < 12 { press(.down); n += 1 }
+        move(.down, until: "channel-501", max: 12)
+        Thread.sleep(forTimeInterval: 3)
+        screenshot("18-chaines-defilees")
+        assertOnScreen(app.buttons["nav-live"], "menu, liste défilée")
+        press(.menu)
+        XCTAssertTrue(focusedID().hasPrefix("sidebar-"), "Retour depuis la liste doit ramener aux catégories")
+        press(.down, times: 3)
         Thread.sleep(forTimeInterval: 1)
-        let nav = app.buttons["nav-live"]
-        log("barre du haut : existe \(nav.exists), cadre \(nav.frame), focus \(focusedID())")
-        screenshot("07-liste-defilee")
-        XCTAssertTrue(nav.exists, "la capsule de navigation doit exister")
-        assertOnScreen(nav, "capsule de navigation, liste défilée")
+        screenshot("19-chaines-categorie")
         press(.menu)
+        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis les catégories doit mener au menu")
+    }
+
+    /// Aperçu vidéo dans la fiche de la chaîne, puis plein écran sans rechargement.
+    func testPreviewThenFullScreen() {
+        launch()
+        waitForCatalog()
+        focusChannelList()
+        press(.down)
+        Thread.sleep(forTimeInterval: 5)
+        assertRunning("aperçu vidéo dans la fiche")
+        screenshot("20-chaines-apercu")
+        press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        assertRunning("passage en plein écran")
+        screenshot("21-plein-ecran-depuis-apercu")
         press(.menu)
-        log("après 2 × Retour : focus \(focusedID())")
-        screenshot("08-retour-menu")
-        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour doit mener à la capsule de navigation")
+        Thread.sleep(forTimeInterval: 1)
+        press(.menu)
+        Thread.sleep(forTimeInterval: 2)
+        assertRunning("retour à la liste")
     }
 
     /// Replay depuis le panneau des programmes (▶), sur une chaîne avec archive.
@@ -162,182 +230,187 @@ final class MinuitUITests: XCTestCase {
         assertRunning("ouverture de la chaîne")
         press(.right)
         Thread.sleep(forTimeInterval: 2)
-        log("panneau des programmes, focus \(focusedID())")
-        screenshot("09-panneau-programmes")
+        screenshot("22-lecteur-programmes")
         press(.up)
         press(.select)
         Thread.sleep(forTimeInterval: 7)
         assertRunning("lancement d'un replay")
-        screenshot("10-replay")
         press(.select)
         Thread.sleep(forTimeInterval: 1)
-        log("barre de transport : badge REPLAY \(app.staticTexts["REPLAY"].exists), focus \(focusedID())")
-        screenshot("11-replay-transport")
-        XCTAssertTrue(app.staticTexts["REPLAY"].exists, "le replay doit être en cours (badge REPLAY)")
+        screenshot("23-replay-transport")
+        XCTAssertTrue(app.staticTexts["Replay"].exists, "le replay doit être en cours")
     }
 
-    /// Aperçu vidéo dans la fiche de la chaîne, puis plein écran sans rechargement.
-    func testPreviewThenFullScreen() {
-        launch()
-        waitForCatalog()
-        focusChannelList()
-        press(.down)
-        Thread.sleep(forTimeInterval: 5)
-        assertRunning("aperçu vidéo dans la fiche")
-        screenshot("13-apercu")
-        press(.select)
-        Thread.sleep(forTimeInterval: 2)
-        assertRunning("passage en plein écran")
-        screenshot("14-plein-ecran-depuis-apercu")
-        press(.menu)
-        Thread.sleep(forTimeInterval: 3)
-        assertRunning("retour à la liste")
-        screenshot("15-retour-apres-plein-ecran")
-    }
+    // MARK: Guide
 
-    /// « À l'antenne » : grandes cartes des chaînes regardées.
-    func testOnAirGrid() {
-        launch(["-demoLastChannel"])
-        waitForCatalog()
-        press(.down)
-        Thread.sleep(forTimeInterval: 2)
-        log("focus au premier appui vers le bas : \(focusedID())")
-        if focusedID().hasPrefix("sidebar-") { press(.right) }
-        XCTAssertTrue(focusedID().hasPrefix("onair-"), "la rangée « À l'antenne » doit être focalisable")
-        Thread.sleep(forTimeInterval: 2)
-        screenshot("16-a-l-antenne")
-        // Chaque carte change l'affiche : une image, un logo seul, une chaîne sans logo.
-        for step in 1...4 {
-            press(.right)
-            Thread.sleep(forTimeInterval: 2)
-            screenshot("17-affiche-\(step)")
-        }
-        XCTAssertTrue(focusedID().hasPrefix("onair-"), "le focus doit rester dans la rangée")
-        assertOnScreen(app.buttons["nav-live"], "navigation, rangée défilée")
-        press(.menu)
-        XCTAssertTrue(focusedID().hasPrefix("sidebar-"), "Retour depuis l'accueil doit mener au menu")
-    }
-
-    /// Guide : grille, fiche du programme focalisé.
     func testGuideLayout() {
         launch()
         waitForCatalog()
-        var hops = 0
-        while focusedID() != "nav-guide" && hops < 6 { press(.right); hops += 1 }
-        press(.select)
-        Thread.sleep(forTimeInterval: 2)
-        press(.down, times: 3)
+        openTab("nav-guide")
+        screenshot("30-guide-ouverture")
+        press(.down, times: 4)
         Thread.sleep(forTimeInterval: 3)
         assertRunning("guide")
-        screenshot("18-guide")
-        press(.menu)
-        assertOnScreen(app.buttons["nav-guide"], "navigation sur le guide")
-    }
-
-    /// Écran Diagnostics : mise en page dans l'écran (pas de débordement).
-    func testDiagnosticsLayout() {
-        launch()
-        waitForCatalog()
-        var hops = 0
-        while focusedID() != "nav-settings" && hops < 6 { press(.right); hops += 1 }
-        log("capsule : \(focusedID())")
-        press(.select)
+        screenshot("31-guide")
+        press(.right, times: 3)
         Thread.sleep(forTimeInterval: 1)
-        press(.down)
-        var n = 0
-        while !focused.label.contains("Diagnostics") && n < 10 { press(.down); n += 1 }
+        screenshot("32-guide-plus-tard")
         press(.select)
-        Thread.sleep(forTimeInterval: 2)
-        assertRunning("ouverture des diagnostics")
-        screenshot("12-diagnostics")
-        assertOnScreen(app.buttons["nav-settings"], "capsule de navigation sur l'écran Diagnostics")
+        Thread.sleep(forTimeInterval: 1.5)
+        screenshot("33-guide-fiche-programme")
+        press(.menu)
+        Thread.sleep(forTimeInterval: 1)
+        press(.left, times: 4)
+        press(.down, times: 6)
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("34-guide-bas-gauche")
+        press(.menu)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis la grille doit mener au menu")
+        assertOnScreen(app.buttons["nav-guide"], "menu sur le guide")
     }
 
-    /// Films : grille, fiche, lecture de la vidéo locale, retour à la fiche puis aux onglets.
+    // MARK: Films et séries
+
+    /// Films : rangées, fiche, lecture de la vidéo locale, retour à la fiche puis à l'affiche.
     func testMoviesDetailAndPlayback() {
         launch()
         waitForCatalog()
-        var hops = 0
-        while focusedID() != "nav-movies" && hops < 6 { press(.right); hops += 1 }
-        press(.select)
-        Thread.sleep(forTimeInterval: 2)
-        let poster = app.descendants(matching: .any)["vod-m9001"]
-        let deadline = Date().addingTimeInterval(15)
-        while !poster.exists && Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
-        XCTAssertTrue(poster.exists, "grille des films de démonstration absente")
-        screenshot("20-films")
-        press(.down)
-        hops = 0
-        while !focusedID().hasPrefix("vod-m") && hops < 4 { press(.right); hops += 1 }
-        log("focus dans les rangées : \(focusedID())")
-        Thread.sleep(forTimeInterval: 2)
-        screenshot("20b-films-affiche")
-        press(.right, times: 2)
-        Thread.sleep(forTimeInterval: 2)
-        screenshot("20c-films-sans-affiche")
+        openTab("nav-movies")
+        let poster = app.descendants(matching: .any)["vod-m9001"].firstMatch
+        XCTAssertTrue(poster.waitForExistence(timeout: 15), "films de démonstration absents")
+        screenshot("40-films")
+        XCTAssertTrue(move(.down, until: "vod-m", max: 3), "les affiches doivent être atteignables")
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("41-films-affiche")
+        press(.right, times: 5)
+        Thread.sleep(forTimeInterval: 0.5)
+        screenshot("42-films-sans-affiche")
+        press(.left, times: 5)
         press(.select)
         Thread.sleep(forTimeInterval: 2)
         assertRunning("ouverture de la fiche")
-        screenshot("21-fiche-film")
-        XCTAssertTrue(app.descendants(matching: .any)["vod-play"].exists, "bouton de lecture de la fiche absent")
-        hops = 0
-        while focusedID() != "vod-play" && hops < 3 { press(.up); hops += 1 }
+        screenshot("43-fiche-film")
+        XCTAssertEqual(focusedID(), "vod-play", "la fiche doit s'ouvrir sur « Regarder »")
         press(.select)
         Thread.sleep(forTimeInterval: 5)
         assertRunning("lecture du film")
-        screenshot("22-lecteur-film")
-        press(.right)
+        press(.up)
+        screenshot("44-lecteur-film")
         press(.down)
         Thread.sleep(forTimeInterval: 1)
-        screenshot("23-pistes-film")
+        screenshot("45-lecteur-film-pistes")
         // Retour : panneau, informations, puis lecteur (ou directement le lecteur en cas d'échec).
         let player = app.descendants(matching: .any)["vod-player"]
-        hops = 0
-        while player.exists && hops < 4 { press(.menu); Thread.sleep(forTimeInterval: 0.6); hops += 1 }
+        var n = 0
+        while player.exists && n < 4 { press(.menu); Thread.sleep(forTimeInterval: 0.6); n += 1 }
         Thread.sleep(forTimeInterval: 1.5)
         assertRunning("fermeture du lecteur")
         XCTAssertFalse(player.exists, "le lecteur doit se fermer avec Retour")
+        screenshot("46-fiche-film-reprise")
         press(.menu)
         Thread.sleep(forTimeInterval: 1)
-        assertRunning("fermeture de la fiche")
-        assertOnScreen(app.buttons["nav-movies"], "capsule de navigation après la fiche")
-    }
-
-    /// Séries : rangées, puis grille « Toutes les séries » par le menu de gauche.
-    func testSeriesShelvesAndGrid() {
-        launch()
-        waitForCatalog()
-        var hops = 0
-        while focusedID() != "nav-series" && hops < 6 { press(.right); hops += 1 }
+        XCTAssertTrue(focusedID().hasPrefix("vod-m"), "Retour depuis la fiche doit rendre le focus à l'affiche")
+        press(.menu)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(focusedID(), "vod-categories", "Retour depuis les affiches mène au bouton Catégories")
         press(.select)
-        Thread.sleep(forTimeInterval: 3)
-        press(.down)
-        Thread.sleep(forTimeInterval: 2)
-        screenshot("24-series")
-        hops = 0
-        while !focusedID().hasPrefix("vod-sidebar-") && hops < 6 { press(.left); hops += 1 }
-        press(.down)
         Thread.sleep(forTimeInterval: 1)
-        log("menu des séries : \(focusedID())")
-        XCTAssertTrue(focusedID().hasPrefix("vod-sidebar-"), "le menu des séries doit être atteignable")
-        press(.right)
-        Thread.sleep(forTimeInterval: 2)
-        log("focus dans la grille : \(focusedID())")
-        screenshot("25-series-grille")
-        assertRunning("grille des séries")
-        XCTAssertTrue(focusedID().hasPrefix("vod-s") && !focusedID().hasPrefix("vod-sidebar-"),
-                      "la flèche droite doit mener du menu à la première affiche, même s'il n'y en a qu'une")
+        screenshot("47-films-categories")
+        XCTAssertTrue(focusedID().hasPrefix("vod-category-"), "la liste des catégories prend le focus")
+        press(.select)
+        Thread.sleep(forTimeInterval: 1.5)
+        screenshot("48-films-grille")
+        XCTAssertTrue(focusedID().hasPrefix("vod-m"), "la grille prend le focus")
+        press(.menu)
+        press(.menu)
+        press(.menu)
+        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour jusqu'au menu")
     }
 
-    func testBackNavigationReachesMenu() {
+    func testSeriesDetail() {
         launch()
         waitForCatalog()
-        focusChannelList()
+        openTab("nav-series")
+        XCTAssertTrue(app.descendants(matching: .any)["vod-s77"].firstMatch.waitForExistence(timeout: 15), "séries absentes")
+        XCTAssertTrue(move(.down, until: "vod-s", max: 3))
+        screenshot("50-series")
+        press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        screenshot("51-fiche-serie")
+        XCTAssertEqual(focusedID(), "vod-play")
+        press(.right)
+        press(.down)
+        Thread.sleep(forTimeInterval: 0.5)
+        screenshot("52-fiche-serie-episodes")
+        assertRunning("fiche de série")
+    }
+
+    // MARK: Recherche, réglages, connexion
+
+    func testSearch() {
+        launch()
+        waitForCatalog()
+        openTab("nav-search")
+        press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("60-recherche")
+        assertOnScreen(app.buttons["nav-search"], "menu sur la recherche")
+    }
+
+    func testSettingsAndLogin() {
+        launch()
+        waitForCatalog()
+        openTab("nav-settings")
+        press(.down)
+        XCTAssertTrue(focusedID().hasPrefix("setting-"), "la liste des réglages doit être sous le menu")
+        move(.down, until: "setting-Lecture")
+        screenshot("61-reglages")
+        press(.select)
+        Thread.sleep(forTimeInterval: 0.7)
+        screenshot("62-reglages-lecture")
+        press(.select)
+        screenshot("63-reglages-lecture-activee")
+        press(.down, times: 5)
+        press(.select)
+        Thread.sleep(forTimeInterval: 0.7)
+        screenshot("64-reglages-choix")
         press(.menu)
-        assertRunning("Retour depuis la liste des chaînes")
-        XCTAssertTrue(focusedID().hasPrefix("sidebar-"), "Retour depuis la liste doit ramener aux catégories")
         press(.menu)
-        assertRunning("Retour depuis les catégories")
-        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis les catégories doit ramener au menu")
+        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertEqual(focusedID(), "setting-Lecture", "Retour doit retrouver la ligne d'origine")
+        move(.down, until: "setting-Catégories")
+        press(.select)
+        Thread.sleep(forTimeInterval: 0.7)
+        press(.down, times: 3)
+        screenshot("65-reglages-categories")
+        press(.menu)
+        Thread.sleep(forTimeInterval: 0.5)
+        move(.down, until: "setting-Guide TV")
+        press(.select)
+        Thread.sleep(forTimeInterval: 0.7)
+        press(.down, times: 6)
+        screenshot("66-reglages-guide")
+        press(.menu)
+        Thread.sleep(forTimeInterval: 0.5)
+        move(.down, until: "setting-Diagnostics")
+        press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("67-diagnostics")
+        assertOnScreen(app.buttons["nav-settings"], "menu sur l'écran Diagnostics")
+        press(.menu)
+        Thread.sleep(forTimeInterval: 0.5)
+        move(.up, until: "setting-Compte et serveur")
+        press(.select)
+        Thread.sleep(forTimeInterval: 0.7)
+        screenshot("68-reglages-compte")
+        move(.down, until: "setting-signout", max: 12)
+        press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        screenshot("69-connexion")
+        press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        screenshot("70-connexion-clavier")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "OK sur un champ doit ouvrir le clavier")
     }
 }
