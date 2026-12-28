@@ -249,7 +249,7 @@ private struct LiveChrome: View {
     private func remoteHint(delayed: Bool) -> String {
         if controller.isPaused { return "Lecture/Pause : reprendre · Retour : revenir au direct" }
         if delayed { return "Retour : revenir au direct · Clic : commandes" }
-        return "▲▼ Zapper · ◀ Chaînes · ▶ Programmes · Clic : commandes"
+        return "▲▼ Zapper · ◀\u{FE0E} Chaînes · ▶\u{FE0E} Programmes · Clic : commandes"
     }
 }
 
@@ -271,7 +271,7 @@ private struct LiveProgressBar: View {
                         // Visible au-delà du curseur : ce qui est déjà en mémoire.
                         GeometryReader { proxy in
                             Capsule().fill(Theme.Palette.textSecondary)
-                                .frame(width: proxy.size.width * edge, height: 20)
+                                .frame(width: proxy.size.width * edge, height: 12)
                                 .frame(maxHeight: .infinity)
                         }
                     }

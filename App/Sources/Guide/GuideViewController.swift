@@ -23,6 +23,8 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     private var fetchWorkItem: DispatchWorkItem?
     private var observing = true
     private var clockTimer: Timer?
+    /// Ligne focalisée : garde des lignes entières à l'écran pendant le défilement.
+    private var focusedRow = 0
 
     static let windowHours: Double = 12
     /// Deux heures à l'écran, comme sur la maquette.
@@ -170,7 +172,7 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         collectionView.reloadData()
         if let anchor {
             let x = max(0, layout.x(for: anchor) - layout.channelColumnWidth - 200)
-            collectionView.setContentOffset(CGPoint(x: x, y: collectionView.contentOffset.y), animated: false)
+            collectionView.setContentOffset(CGPoint(x: x, y: alignedY(collectionView.contentOffset.y)), animated: false)
         }
         requestVisibleEPG()
     }
@@ -244,6 +246,7 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     func collectionView(_ collectionView: UICollectionView, didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
                         with coordinator: UIFocusAnimationCoordinator) {
         guard let indexPath = context.nextFocusedIndexPath else { return }
+        focusedRow = indexPath.section
         let rowSlots = slots(indexPath.section)
         guard rowSlots.indices.contains(indexPath.item) else { return }
         let interval = rowSlots[indexPath.item].interval
@@ -254,6 +257,9 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
                 onFocus?(nil, channels[indexPath.section])
             }
         }
+        // Seulement d'une case à l'autre d'une même ligne : passer sur une chaîne sans programme (une
+        // seule case, toute la fenêtre) ne doit pas changer l'heure affichée.
+        guard context.previouslyFocusedIndexPath?.section == indexPath.section else { return }
         // Bord de fenêtre atteint : on fait glisser la fenêtre en gardant le programme focalisé à l'écran.
         if indexPath.item == rowSlots.count - 1, interval.end >= timeline.end.addingTimeInterval(-60) {
             DispatchQueue.main.async { self.shiftWindow(byHours: 6, anchor: interval.start) }
@@ -276,6 +282,20 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
             return
         }
         super.pressesEnded(presses, with: event)
+    }
+
+    /// tvOS passe aussi par ici quand c'est le focus qui fait défiler la grille.
+    func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint,
+                                   targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+        targetContentOffset.pointee.y = alignedY(targetContentOffset.pointee.y)
+    }
+
+    /// Défilement vertical par lignes entières, la ligne focalisée toujours visible.
+    private func alignedY(_ y: CGFloat) -> CGFloat {
+        let stride = layout.rowHeight + layout.rowSpacing
+        let visible = max(1, Int((collectionView.bounds.height - layout.timeHeaderHeight + layout.rowSpacing) / stride))
+        let first = min(focusedRow, max(focusedRow - visible + 1, Int((y / stride).rounded())))
+        return CGFloat(min(max(0, first), max(0, channels.count - visible))) * stride
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -301,11 +321,16 @@ struct GuideScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     @Environment(\.backToTopBar) private var backToTopBar
-    @State private var selected: (programme: Programme, channel: Channel)?
-    @State private var showDetail = false
+    @State private var selected: Selection?
     @State private var proxy = GuideProxy()
     @State private var focus: (programme: Programme?, channel: Channel)?
-    @State private var pendingChoice: ProgrammeDetailView.Choice?
+    @State private var pending: (choice: ProgrammeDetailView.Choice, selection: Selection)?
+
+    private struct Selection: Identifiable {
+        let programme: Programme
+        let channel: Channel
+        var id: String { "\(channel.id.rawValue)-\(programme.id)" }
+    }
 
     /// Groupe affiché : celui choisi la dernière fois, sinon les favoris s'il y en a.
     private var context: ChannelListContext {
@@ -324,7 +349,9 @@ struct GuideScreen: View {
                 Group {
                     Button { proxy.controller?.shiftWindow(byHours: -6) } label: { Label("Plus tôt", systemImage: "chevron.left") }
                     Button("Maintenant") { proxy.controller?.jumpToNow() }
-                    Button { proxy.controller?.shiftWindow(byHours: 6) } label: { Label("Plus tard", systemImage: "chevron.right") }
+                    Button { proxy.controller?.shiftWindow(byHours: 6) } label: {
+                        HStack(spacing: 14) { Text("Plus tard"); Image(systemName: "chevron.right") }
+                    }
                 }
                 .buttonStyle(ActionButtonStyle(compact: true))
                 .fixedSize()
@@ -342,8 +369,7 @@ struct GuideScreen: View {
                         router.watch(channel.id, context: context, app: app)
                         return
                     }
-                    selected = (programme, channel)
-                    showDetail = true
+                    selected = Selection(programme: programme, channel: channel)
                 }
                 // Frise et sept lignes entières.
                 .frame(height: 68 + 7 * 88 - 8)
@@ -362,18 +388,16 @@ struct GuideScreen: View {
             app.playback.startPreview(id)
         }
         .onDisappear { app.playback.stopPreview() }
-        .fullScreenCover(isPresented: $showDetail, onDismiss: {
+        .fullScreenCover(item: $selected, onDismiss: {
             // Le lecteur ne s'ouvre qu'une fois la fiche refermée (voir ProgrammeDetailView).
-            guard let choice = pendingChoice, let selected else { return }
-            pendingChoice = nil
-            switch choice {
-            case .replay: router.watchArchive(selected.programme, app: app)
-            case .live: router.watch(selected.channel.id, context: context, app: app)
+            guard let pending else { return }
+            self.pending = nil
+            switch pending.choice {
+            case .replay: router.watchArchive(pending.selection.programme, app: app)
+            case .live: router.watch(pending.selection.channel.id, context: context, app: app)
             }
-        }) {
-            if let selected {
-                ProgrammeDetailView(programme: selected.programme, channel: selected.channel) { pendingChoice = $0 }
-            }
+        }) { selection in
+            ProgrammeDetailView(programme: selection.programme, channel: selection.channel) { pending = ($0, selection) }
         }
     }
 }

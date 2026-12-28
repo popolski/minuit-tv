@@ -190,9 +190,9 @@ private struct VODShelves: View {
                 .scrollTargetLayout()
             }
             .contentMargins(.top, 11, for: .scrollContent)
-            .contentMargins(.bottom, Theme.Metrics.safeVertical, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
+            .padding(.bottom, Theme.Metrics.safeVertical)
             // Retour : d'abord le bouton « Catégories », en haut, puis le menu.
             .onExitCommand {
                 guard !categoriesFocused, let first = shelves.first else { return backToTopBar() }

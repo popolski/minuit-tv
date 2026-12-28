@@ -119,8 +119,7 @@ private struct ChannelListColumn: View {
         let channels = app.channels(in: context)
         VStack(alignment: .leading, spacing: 0) {
             Text(context.title(in: app)).font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(height: 56).padding(.leading, 21)
+                .lineLimit(1).frame(height: 56).padding(.leading, 21)
             if channels.isEmpty {
                 emptyState
             } else {
@@ -274,7 +273,7 @@ struct PreviewBox: View {
                     .opacity(controller.phase == .playing ? 1 : 0)
                     .animation(Theme.Motion.standard, value: controller.phase == .playing)
                 switch controller.phase {
-                case .tuning, .recovering:
+                case .tuning, .recovering where size.width > 400:
                     ProgressView().tint(Theme.Palette.textPrimary)
                 case .failed where size.width > 400:
                     Text("Aperçu indisponible").font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textPrimary)

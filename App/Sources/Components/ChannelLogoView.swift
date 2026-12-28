@@ -191,19 +191,38 @@ struct ChannelLogoView: View {
     }
 }
 
-/// Programme sans image : logo de la chaîne centré sur la couleur de la chaîne.
+/// Programme sans image : logo de la chaîne centré sur la couleur de la chaîne. Un logo livré
+/// avec un fond de couleur prolonge ce fond dans toute la carte.
 struct ChannelPlate: View {
     let channel: Channel
     let size: CGSize
+    @State private var ownColor: LogoTile.RGB?
+
+    init(channel: Channel, size: CGSize) {
+        self.channel = channel
+        self.size = size
+        _ownColor = State(initialValue: channel.logoURL.flatMap { LogoCache.shared.cached($0) }.flatMap(Self.color))
+    }
 
     var body: some View {
         ZStack {
-            Color(ChannelColor.color(for: channel.name))
-            ChannelLogoView(channel: channel, size: CGSize(width: size.width * 0.62, height: size.height * 0.46))
+            Color(ownColor ?? ChannelColor.color(for: channel.name))
+            // Hauteur choisie pour que le bandeau de sélection d'une carte ne coupe pas le logo.
+            ChannelLogoView(channel: channel, size: CGSize(width: size.width * 0.62, height: size.height * 0.4))
+        }
+        .task(id: channel.logoURL) {
+            guard let url = channel.logoURL else { ownColor = nil; return }
+            ownColor = await LogoCache.shared.logo(for: url).flatMap(Self.color)
         }
         .frame(width: size.width, height: size.height)
         // Dans une ligne ou une carte sélectionnée, le visuel garde ses couleurs.
         .environment(\.onAccent, false)
+    }
+
+    /// Ni fond noir (la carte disparaîtrait), ni fond blanc (éblouissant en grand).
+    private static func color(_ logo: PreparedLogo) -> LogoTile.RGB? {
+        guard case .solid(let color) = logo.tile, (0.05...0.8).contains(color.luminance) else { return nil }
+        return color
     }
 }
 

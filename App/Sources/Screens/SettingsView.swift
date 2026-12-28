@@ -62,10 +62,10 @@ struct SettingsView: View {
                     ForEach(items) { row($0) }
                     if path.last == .guide { customGuideField }
                 }
-                .padding(.bottom, Theme.Metrics.safeVertical)
             }
             .scrollIndicators(.hidden)
             .frame(width: 1040)
+            .padding(.bottom, Theme.Metrics.safeVertical)
             // Le texte des lignes s'aligne sur le titre ; la surface sélectionnée déborde à gauche.
             .padding(.leading, -28)
             .id(path)

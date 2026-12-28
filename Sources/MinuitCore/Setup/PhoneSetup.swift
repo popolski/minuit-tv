@@ -123,13 +123,13 @@ public enum PhoneSetupPage {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Configurer Minuit</title>
         <style>
-        body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#0B1426;color:#EEF2FA}
+        body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#0E090A;color:#FFF3DE}
         main{max-width:520px;margin:0 auto;padding:28px 20px}
-        h1{font-size:26px;margin:0 0 6px}p{color:#9AA8C7;line-height:1.45}
+        h1{font-size:26px;margin:0 0 6px}p{color:#CBBFB2;line-height:1.45}
         label{display:block;font-weight:600;margin:18px 0 6px}
-        input{width:100%;box-sizing:border-box;font-size:17px;padding:13px 14px;border-radius:12px;border:1px solid #2A3A5E;background:#111C33;color:#EEF2FA}
-        button{margin-top:24px;width:100%;font-size:18px;font-weight:600;padding:15px;border:0;border-radius:14px;background:#EEF2FA;color:#0B1426}
-        #msg{margin-top:18px;font-weight:600}.note{font-size:14px;color:#8391B0}
+        input{width:100%;box-sizing:border-box;font-size:17px;padding:13px 14px;border-radius:12px;border:1px solid #514842;background:#302A28;color:#FFF3DE}
+        button{margin-top:24px;width:100%;font-size:18px;font-weight:600;padding:15px;border:0;border-radius:14px;background:#FF3915;color:#fff}
+        #msg{margin-top:18px;font-weight:600}.note{font-size:14px;color:#CBBFB2}
         </style></head><body><main>
         <h1>Configurer Minuit</h1>
         <p>Saisissez les informations Xtream Codes de votre fournisseur. Elles sont envoyées à l’Apple TV, qui les range dans son trousseau.</p>

@@ -77,6 +77,9 @@ final class AppModel {
             if ProcessInfo.processInfo.arguments.contains("-demoLastChannel") {
                 recordWatched(ChannelID(101))
                 recordWatched(ChannelID(501))
+                vod.record(WatchProgress.Entry(kind: .movie, itemID: 9004, position: 2400, duration: 6720, updatedAt: Date(),
+                                               title: "Haute Neige", imageURL: URL(string: DemoXtreamHTTPClient.imageURL("demo-art-mont.jpg")),
+                                               containerExtension: "mp4"))
             }
             return
         }

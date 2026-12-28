@@ -253,7 +253,7 @@ private struct VODChrome: View {
                     .frame(height: 36).padding(.top, 16)
                 }
             }
-            Text("◀ ▶ : 10 s · maintenir : avance rapide · ▼ : audio et sous-titres")
+            Text("◀\u{FE0E} ▶\u{FE0E} : 10 s · maintenir : avance rapide · ▼ : audio et sous-titres")
                 .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary).padding(.top, 20)
         }
         .allowsHitTesting(false)
