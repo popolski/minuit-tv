@@ -25,6 +25,8 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     private var clockTimer: Timer?
     /// Ligne focalisée : garde des lignes entières à l'écran pendant le défilement.
     private var focusedRow = 0
+    /// Case qui doit reprendre le focus pendant un glissement de la fenêtre.
+    private var keptIndexPath: IndexPath?
 
     static let windowHours: Double = 12
     /// Deux heures à l'écran, comme sur la maquette.
@@ -163,19 +165,37 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         collectionView.setContentOffset(CGPoint(x: x, y: collectionView.contentOffset.y), animated: animated)
     }
 
-    func shiftWindow(byHours hours: Double, anchor: Date? = nil) {
+    /// Fait glisser la fenêtre. Au bord de la grille, `kept` désigne la case focalisée : elle garde
+    /// le focus et l'heure affichée ne bouge pas, seule la suite devient atteignable.
+    func shiftWindow(byHours hours: Double, keeping kept: (row: Int, date: Date)? = nil) {
         let origin = timeline.origin.addingTimeInterval(hours * 3600)
         timeline = GuideTimeline(origin: origin, end: origin.addingTimeInterval(Self.windowHours * 3600),
                                  pointsPerMinute: Self.pointsPerMinute, timeZone: .current)
         slotCache.removeAll()
         layout.invalidateRows()
+        if let kept {
+            // Sinon la grille redonnerait le focus au même numéro de case, six heures plus loin.
+            keptIndexPath = slots(kept.row).lastIndex { $0.interval.start <= kept.date }.map { IndexPath(item: $0, section: kept.row) }
+            collectionView.remembersLastFocusedIndexPath = false
+        }
         collectionView.reloadData()
-        if let anchor {
-            let x = max(0, layout.x(for: anchor) - layout.channelColumnWidth - 200)
-            collectionView.setContentOffset(CGPoint(x: x, y: alignedY(collectionView.contentOffset.y)), animated: false)
+        if kept != nil {
+            collectionView.layoutIfNeeded()
+            let maxX = max(0, collectionView.contentSize.width - collectionView.bounds.width)
+            let x = collectionView.contentOffset.x - CGFloat(hours * 60 * Self.pointsPerMinute)
+            collectionView.setContentOffset(CGPoint(x: min(max(0, x), maxX), y: alignedY(collectionView.contentOffset.y)), animated: false)
+            collectionView.layoutIfNeeded()
+            collectionView.setNeedsFocusUpdate()
+            collectionView.updateFocusIfNeeded()
+            DispatchQueue.main.async {
+                self.keptIndexPath = nil
+                self.collectionView.remembersLastFocusedIndexPath = true
+            }
         }
         requestVisibleEPG()
     }
+
+    func indexPathForPreferredFocusedView(in collectionView: UICollectionView) -> IndexPath? { keptIndexPath }
 
     func jumpToNow() {
         timeline = GuideTimeline.around(Date(), pastHours: 1.5, futureHours: Self.windowHours - 1.5,
@@ -257,15 +277,17 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
                 onFocus?(nil, channels[indexPath.section])
             }
         }
-        // Seulement d'une case à l'autre d'une même ligne : passer sur une chaîne sans programme (une
-        // seule case, toute la fenêtre) ne doit pas changer l'heure affichée.
-        guard context.previouslyFocusedIndexPath?.section == indexPath.section else { return }
-        // Bord de fenêtre atteint : on fait glisser la fenêtre en gardant le programme focalisé à l'écran.
+        // Glissement en cours : ce focus est celui que la grille vient de rendre à la même case.
+        guard keptIndexPath == nil else { return }
+        // Passer de haut en bas sur une chaîne sans programme (une seule case, toute la fenêtre) ne
+        // doit pas changer la fenêtre.
+        if case .gap = rowSlots[indexPath.item], context.previouslyFocusedIndexPath?.section != indexPath.section { return }
+        // Bord de fenêtre atteint : la fenêtre glisse, la case focalisée garde le focus.
         if indexPath.item == rowSlots.count - 1, interval.end >= timeline.end.addingTimeInterval(-60) {
-            DispatchQueue.main.async { self.shiftWindow(byHours: 6, anchor: interval.start) }
+            DispatchQueue.main.async { self.shiftWindow(byHours: 6, keeping: (indexPath.section, min(interval.end, self.timeline.end).addingTimeInterval(-1))) }
         } else if indexPath.item == 0, interval.start <= timeline.origin.addingTimeInterval(60),
                   timeline.origin > Date().addingTimeInterval(-Double(maxArchiveDays()) * 86_400) {
-            DispatchQueue.main.async { self.shiftWindow(byHours: -6, anchor: interval.start) }
+            DispatchQueue.main.async { self.shiftWindow(byHours: -6, keeping: (indexPath.section, max(interval.start, self.timeline.origin))) }
         }
     }
 

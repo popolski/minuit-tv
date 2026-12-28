@@ -18,6 +18,8 @@ final class ProgrammeCell: UICollectionViewCell {
 
     func configure(_ model: Model) {
         self.model = model
+        isAccessibilityElement = true
+        accessibilityLabel = "\(model.title), \(model.timeText)"
         render(focused: isFocused)
     }
 
@@ -66,8 +68,7 @@ private struct ProgrammeCellContent: View {
             .padding(.trailing, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 12).fill(focused ? Theme.Palette.accent : Theme.Palette.surface))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(model.title), \(model.timeText)")
+            .accessibilityHidden(true)
     }
 }
 

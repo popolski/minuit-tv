@@ -256,6 +256,31 @@ final class MinuitUITests: XCTestCase {
 
     // MARK: Guide
 
+    /// Début et fin (minutes) de la case focalisée, lus dans « Titre, 20:50 – 21:45 ».
+    private func focusedSlot() -> (start: Int, end: Int)? {
+        let times = focusedID().split(whereSeparator: { !$0.isNumber && $0 != ":" }).filter { $0.count == 5 && $0.contains(":") }
+            .map { time in time.split(separator: ":").compactMap { Int($0) } }.filter { $0.count == 2 }.map { $0[0] * 60 + $0[1] }
+        return times.count >= 2 ? (times[times.count - 2], times[times.count - 1]) : nil
+    }
+
+    /// Chaque appui mène à la case voisine : jamais de saut de plusieurs heures.
+    private func assertGuideStepsAreContiguous(_ button: XCUIRemote.Button, count: Int) {
+        if focusedSlot() == nil { press(button) }
+        for step in 1...count {
+            guard let before = focusedSlot() else { return XCTFail("case sans horaires : \(focusedID())") }
+            press(button)
+            Thread.sleep(forTimeInterval: 0.6)
+            log("guide, appui \(step) : focus \(focusedID())")
+            // Fin des données de démonstration (« Non communiqué »).
+            guard let after = focusedSlot() else { XCTAssertGreaterThan(step, 3); return }
+            if button == .left {
+                XCTAssertEqual(after.end, before.start, "la case de gauche précède la case quittée")
+            } else {
+                XCTAssertEqual(after.start, before.end, "la case de droite suit la case quittée")
+            }
+        }
+    }
+
     func testGuideLayout() {
         launch()
         waitForCatalog()
@@ -286,6 +311,21 @@ final class MinuitUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis la grille doit mener au menu")
         assertOnScreen(app.buttons["nav-guide"], "menu sur le guide")
+    }
+
+    /// La fenêtre du guide (12 h) glisse au bord : la case focalisée ne doit pas changer d'heure.
+    func testGuideWindowSlidesWithoutJump() {
+        executionTimeAllowance = 180
+        launch()
+        waitForCatalog()
+        openTab("nav-guide")
+        press(.down, times: 3)
+        Thread.sleep(forTimeInterval: 1)
+        // La fenêtre commence 1 h 30 avant maintenant, puis finit 10 h 30 après.
+        assertGuideStepsAreContiguous(.left, count: 5)
+        screenshot("36-guide-bord-gauche")
+        assertGuideStepsAreContiguous(.right, count: 17)
+        screenshot("37-guide-bord-droit")
     }
 
     // MARK: Films et séries
