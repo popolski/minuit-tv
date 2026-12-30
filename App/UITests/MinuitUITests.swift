@@ -124,6 +124,8 @@ final class MinuitUITests: XCTestCase {
 
     /// Le direct joue en fond, suit la chaîne sélectionnée, et passe en plein écran.
     func testHome() {
+        // Toutes les captures de l'accueil sont voulues, même après un écart.
+        continueAfterFailure = true
         launch(["-demoLastChannel"])
         waitForCatalog()
         Thread.sleep(forTimeInterval: 4)
