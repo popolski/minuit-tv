@@ -1,16 +1,17 @@
-# Direction artistique « Première »
+# Direction artistique « Éclipse »
 
-Validée sur maquettes en décembre 2026. Source : `design/premiere/` (fichiers fournis, jamais
-redessinés, et `guide-visuel.md`). Tout le système est dans `App/Sources/Theme/Theme.swift`.
+Choisie sur maquettes le 30 décembre 2026, après l'abandon de « Première » (`design/premiere/`).
+Référence : l'application Apple TV. Tout le système est dans `App/Sources/Theme/Theme.swift`.
 Cotes en points d'un écran de 1920 × 1080.
 
 ## Principes
 
-1. **L'image d'abord.** Jamais assombrie, angles droits, pas de texte posé dessus.
-2. **Le vermillon veut dire « ici ».** Il ne sert qu'à la sélection (et à l'emblème). Direct,
-   progression, erreurs : ivoire.
-3. **La sélection change la surface, rien d'autre.** Pas d'agrandissement, de halo, d'ombre, de
-   déplacement, ni d'assombrissement des voisins.
+1. **Le direct est le décor.** Accueil, Chaînes et Guide montrent en grand la chaîne sélectionnée
+   (`LiveBackdrop`), sans le son ; les textes se posent là où l'image s'efface.
+2. **Blanc veut dire « ici ».** La surface sélectionnée devient blanche, son texte passe à l'encre,
+   et elle se soulève un peu (boutons, cartes, affiches).
+3. **L'or de l'éclipse veut dire « le temps ».** Progression, heure actuelle, heure du programme
+   suivant ; et l'étoile des favoris dans le guide.
 4. **Les absences sont dites** : « Programme non communiqué », logo ou nom de la chaîne sur sa
    couleur, titre écrit sur l'affiche manquante.
 
@@ -18,62 +19,54 @@ Cotes en points d'un écran de 1920 × 1080.
 
 | Rôle | Valeur |
 |---|---|
-| Fond (grain `Fond`, plein cadre) | `#0E090A` |
-| Texte principal | `#FFF3DE` |
-| Texte secondaire | `#CBBFB2` |
-| Sélection | `#FF3915`, texte blanc |
-| Bouton et case au repos | `#302A28` |
-| Séparateur | `#514842` |
+| Fond | `#070A16`, éclairé par le haut (`AppBackground`) |
+| Texte principal | blanc |
+| Texte secondaire | blanc 66 % |
+| Sélection | blanc, texte `#0B0E1C` |
+| Temps | `#FFCF8F` |
+| Bouton, carte et choix courant au repos | blanc 14 % |
+| Séparateur | blanc 16 % |
 | Chaîne ou titre sans image | `ChannelColor.palette`, stable par nom |
 
 ## Typographie
 
-Manrope (licence OFL, `App/Resources/Fonts`), jamais sous 24 points.
+Geist (licence OFL, `App/Resources/Fonts`), jamais sous 24 points. `GeistTitre-Bold` est la graisse
+650 du fichier variable, approche resserrée de 2,8 % dans le fichier : aucun réglage dans le code.
 
-| Usage | Graisse | Taille / interligne |
+| Usage | Fichier | Taille |
 |---|---|---|
-| Titre de l'accueil et des fiches | 800 | 104 / 108 |
-| Titre de page | 800 | 64 / 72 |
-| Titre de section | 800 | 48 / 56 |
-| Bouton | 700 | 36 |
-| Menu, listes, grille, résumés | 600 | 32 / 42 |
-| Horaires, métadonnées | 500 | 28 / 36 |
-| Mentions | 600 | 24 / 32 |
+| Titre de l'accueil | GeistTitre-Bold | 88 |
+| Titre du guide, des chaînes | GeistTitre-Bold | 74, 68 |
+| Titre de section | GeistTitre-Bold | 44 |
+| Bouton | Geist-SemiBold | 32 (secondaire 26) |
+| Listes, grille, résumés | Geist-Medium | 26 à 30 |
+| Horaires, métadonnées | Geist-Medium, chiffres alignés | 27 |
+| Mentions | Geist-Medium | 24 |
 
 `TitleText` ne coupe jamais un mot : la taille baisse par paliers et le titre gagne des lignes dans
 la même hauteur, avant troncature.
 
-## Mesures
+## Guide
 
-Marges 80 (côtés) et 60 (haut, bas) ; bandeau supérieur 140. Boutons 88 (secondaires 64),
-rayon 20 ; lignes 104, rayon 16 ; cases du guide 80, rayon 12 ; affiches 238 × 354 par sept ;
-cartes 428 × 215 par quatre.
-
-## Sélection
-
-| Élément | Repos | Sélectionné |
-|---|---|---|
-| Bouton (`ActionButtonStyle`), case du guide | anthracite | vermillon, blanc 700 |
-| Ligne, menu, catégorie, réglage (`RowButtonStyle`) | transparent | toute la surface vermillon |
-| Affiche, carte (`selectionFrame`) | image seule | cadre intérieur de 6 et bandeau de 64 avec le titre |
-
-Le choix courant (catégorie, groupe, saison) reste en ivoire et en gras quand la sélection est
-ailleurs (`ChoiceLabel`).
+En haut, la case sélectionnée en grand sur le direct de sa chaîne ; puis les groupes de chaînes et
+« Maintenant », « Ce soir », « Demain soir » ; puis la frise et cinq lignes de 90, jusqu'au bord droit.
+Une case montre titre et horaires, l'heure de début seule sous 210 points, rien sous 90. Les
+programmes en cours sont plus clairs ; un trait doré marque l'heure actuelle. Aller à gauche ou à
+droite du bord fait glisser la fenêtre de six heures.
 
 ## Logos
 
-Posés sans cadre sur le fond. Un logo sombre d'une seule couleur est dessiné en ivoire ; un logo
-livré avec son fond le garde, et ce fond devient celui de la carte sans image ; un logo sombre à plusieurs couleurs est posé sur un ivoire.
+Posés sans cadre sur le fond. Un logo sombre d'une seule couleur est dessiné en blanc, à l'encre sur
+une sélection ; un logo livré avec son fond le garde ; un logo sombre à plusieurs couleurs est posé
+sur un fond blanc ; un logo clair reçoit un fond sombre quand sa ligne est sélectionnée.
 
 ## Icône, Top Shelf
 
-`python scripts/make_assets.py` met les fichiers de `design/premiere/` aux tailles de tvOS.
-Le velours rouge n'apparaît que sur la bannière.
+`design/eclipse/dessin.py` dessine les images ; `python scripts/make_assets.py` les met aux tailles
+de tvOS. Icône en deux calques : le ciel, puis l'éclipse, qui glisse devant (parallaxe du système).
 
-## Écarts assumés avec les maquettes
+## Choix particuliers
 
-- **Guide** : sept lignes au lieu de huit, pour garder les groupes de chaînes, « Plus tôt /
-  Maintenant / Plus tard », la ligne d'information et l'aperçu vidéo.
 - **Films, Séries** : bouton « Catégories » ajouté à la première rangée (il remplace l'ancien
   menu latéral).
 - **Lecteur du direct** : pas de bouton « Sous-titres » (la fonction n'existe pas en direct) ;

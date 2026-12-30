@@ -1,5 +1,5 @@
 """Catalogue d'images de l'application, à partir des fichiers validés de la direction
-artistique « Première » (design/premiere). Rien n'est redessiné : les images sont seulement
+artistique « Éclipse » (design/eclipse, dessinés par `dessin.py`) : les images sont seulement
 mises aux tailles demandées par tvOS.
 
 Usage : python scripts/make_assets.py [App/Resources/Assets.xcassets]
@@ -8,7 +8,7 @@ import json, os, sys
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "..", "design", "premiere")
+SRC = os.path.join(HERE, "..", "design", "eclipse")
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "App", "Resources", "Assets.xcassets")
 INFO = {"author": "xcode", "version": 1}
 BRAND = "App Icon & Top Shelf Image.brandassets"
@@ -67,18 +67,14 @@ dump(os.path.join(root, BRAND, "Contents.json"), {"assets": [
 stack("App Icon", [("1x", (400, 240)), ("2x", (800, 480))])
 stack("App Icon - App Store", [("1x", (1280, 768))])
 
-wide = load("banniere.png")                                   # 2320 × 720
-narrow = wide.crop((200, 0, 2120, 720))                       # 1920 × 720, centrée
+wide = load("banniere.png")                                   # 4640 × 1440
+narrow = wide.crop((400, 0, 4240, 1440))                      # 3840 × 1440, centrée
 imageset(os.path.join(root, BRAND, "Top Shelf Image Wide.imageset"), "topshelf",
          [("1x", sized(wide, (2320, 720), True)), ("2x", sized(wide, (4640, 1440), True))], "tv")
 imageset(os.path.join(root, BRAND, "Top Shelf Image.imageset"), "topshelf",
          [("1x", sized(narrow, (1920, 720), True)), ("2x", sized(narrow, (3840, 1440), True))], "tv")
 
-backdrop = load("fond-4k.png")
-imageset(os.path.join(root, "Fond.imageset"), "fond",
-         [("1x", sized(backdrop, (1920, 1080), True)), ("2x", sized(backdrop, (3840, 2160), True))], "universal")
-# 432 × 529 : assez pour l'écran de chargement en 4K, réduit par le système dans l'en-tête.
-imageset(os.path.join(root, "Seuil.imageset"), "seuil", [("1x", load("embleme.png"))], "universal")
-color("AccentColor", (255, 57, 21))        # vermillon
-color("LaunchBackground", (14, 9, 10))     # noir chaud
+imageset(os.path.join(root, "Eclipse.imageset"), "eclipse", [("1x", load("embleme.png"))], "universal")
+color("AccentColor", (255, 255, 255))      # onglet courant du menu
+color("LaunchBackground", (7, 10, 22))     # bleu nuit
 print("ok")

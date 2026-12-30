@@ -257,9 +257,12 @@ private struct VODCategoryList: View {
                     row(.all, title: kind.allTitle)
                     ForEach(categories) { row(.category($0.id), title: $0.name) }
                 }
+                // Place pour l'affiche soulevée, au bord de la grille.
+                .padding(14)
                 .padding(.bottom, Theme.Metrics.safeVertical)
             }
             .scrollIndicators(.hidden)
+            .padding(.horizontal, -14)
         }
         .padding(.top, 11)
         .padding(.horizontal, Theme.Metrics.safeHorizontal)

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Champ de saisie aux couleurs de l'application : anthracite au repos, vermillon sélectionné.
+/// Champ de saisie aux couleurs de l'application : translucide au repos, blanc sélectionné.
 /// Le champ de tvOS impose sa pastille blanche qui grossit ; ici un bouton ouvre le clavier plein
 /// écran d'un vrai `UITextField` invisible (remplissage depuis l'iPhone et dictée conservés).
 struct EntryField: View {

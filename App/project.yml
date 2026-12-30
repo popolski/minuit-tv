@@ -43,8 +43,8 @@ targets:
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIAppSupportsHDR: true
-        # Police de la direction artistique « Première » (licence OFL, voir Resources/Fonts).
-        UIAppFonts: [Manrope-Medium.ttf, Manrope-SemiBold.ttf, Manrope-Bold.ttf, Manrope-ExtraBold.ttf]
+        # Police de la direction artistique « Éclipse » (licence OFL, voir Resources/Fonts).
+        UIAppFonts: [Geist-Medium.ttf, Geist-SemiBold.ttf, Geist-Bold.ttf, GeistTitre-Bold.ttf]
         # Politique explicite : les serveurs Xtream sont saisis par l'utilisateur et très
         # majoritairement en HTTP. ATS ne peut pas être restreint à des domaines inconnus.
         # ATTENTION : n'ajouter AUCUNE autre clé (NSAllowsArbitraryLoadsForMedia, …) :

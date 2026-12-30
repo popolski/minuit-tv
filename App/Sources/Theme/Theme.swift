@@ -1,36 +1,41 @@
 import SwiftUI
 import UIKit
 
-/// Direction artistique « Première » (voir docs/DESIGN.md et design/premiere/guide-visuel.md).
-/// Toutes les cotes sont en points d'un écran 1920 × 1080, comme les maquettes.
+/// Direction artistique « Éclipse » (voir docs/DESIGN.md).
+/// Toutes les cotes sont en points d'un écran 1920 × 1080.
 ///
-/// - fond noir chaud à grain, textes ivoire, un seul accent : le vermillon de la sélection ;
-/// - Manrope partout, jamais sous 24 points ;
-/// - sélection : la surface devient vermillon, sans agrandissement, halo, ombre ni déplacement.
+/// - fond bleu nuit, l'image du direct en décor, surfaces translucides ;
+/// - Geist partout, jamais sous 24 points ;
+/// - sélection : la surface devient blanche, texte à l'encre ; l'or de l'éclipse marque le temps
+///   (progression, heure actuelle), et rien d'autre.
 enum Theme {
     enum Palette {
-        /// Noir chaud, équivalent moyen du grain (`Fond`).
-        static let background = Color(red: 14 / 255, green: 9 / 255, blue: 10 / 255)         // #0E090A
-        static let textPrimary = Color(red: 255 / 255, green: 243 / 255, blue: 222 / 255)    // #FFF3DE
-        static let textSecondary = Color(red: 203 / 255, green: 191 / 255, blue: 178 / 255)  // #CBBFB2
-        /// Vermillon : surface sélectionnée, et rien d'autre.
-        static let accent = Color(red: 255 / 255, green: 57 / 255, blue: 21 / 255)           // #FF3915
-        static let onAccent = Color.white
-        /// Boutons et cases au repos.
-        static let surface = Color(red: 48 / 255, green: 42 / 255, blue: 40 / 255)           // #302A28
-        static let separator = Color(red: 81 / 255, green: 72 / 255, blue: 66 / 255)         // #514842
+        /// Bleu nuit, sous toutes les images.
+        static let background = Color(red: 7 / 255, green: 10 / 255, blue: 22 / 255)         // #070A16
+        static let textPrimary = Color.white
+        static let textSecondary = Color.white.opacity(0.66)
+        /// Surface sélectionnée, et rien d'autre.
+        static let accent = Color.white
+        /// Encre, sur une surface sélectionnée.
+        static let onAccent = Color(red: 11 / 255, green: 14 / 255, blue: 28 / 255)          // #0B0E1C
+        /// Or de l'éclipse : temps écoulé et heure actuelle.
+        static let glow = Color(red: 255 / 255, green: 207 / 255, blue: 143 / 255)           // #FFCF8F
+        /// Boutons, cartes et cases au repos.
+        static let surface = Color.white.opacity(0.14)
+        static let separator = Color.white.opacity(0.16)
     }
 
     enum Typeface {
         enum Weight: String {
-            case medium = "Manrope-Medium"
-            case semibold = "Manrope-SemiBold"
-            case bold = "Manrope-Bold"
-            case extrabold = "Manrope-ExtraBold"
+            case medium = "Geist-Medium"
+            case semibold = "Geist-SemiBold"
+            case bold = "Geist-Bold"
+            /// Graisse 650, approche resserrée de 2,8 % dans le fichier lui-même.
+            case title = "GeistTitre-Bold"
         }
 
-        /// Hauteur de ligne naturelle de Manrope, rapportée à la taille.
-        static let naturalLineHeight: CGFloat = 1.366
+        /// Hauteur de ligne naturelle de Geist, rapportée à la taille.
+        static let naturalLineHeight: CGFloat = 1.3
 
         /// Taille fixe (un téléviseur n'a pas de réglage de taille du texte), jamais sous 24 points.
         static func font(_ weight: Weight, _ size: CGFloat) -> Font { .custom(weight.rawValue, fixedSize: max(24, size)) }
@@ -38,17 +43,17 @@ enum Theme {
             UIFont(name: weight.rawValue, size: max(24, size)) ?? .systemFont(ofSize: max(24, size), weight: .semibold)
         }
 
-        static func title(_ size: CGFloat = 64) -> Font { font(.extrabold, size) }
-        static let section = font(.extrabold, 48)
-        static let wordmark = font(.extrabold, 52)
-        static let button = font(.bold, 36)
-        static let compactButton = font(.bold, 28)
+        static func title(_ size: CGFloat = 64) -> Font { font(.title, size) }
+        static let section = font(.title, 44)
+        static let wordmark = font(.title, 52)
+        static let button = font(.semibold, 32)
+        static let compactButton = font(.semibold, 26)
         /// Menu, listes, grille et résumés.
-        static let body = font(.semibold, 32)
-        static let bodyStrong = font(.bold, 32)
+        static let body = font(.medium, 30)
+        static let bodyStrong = font(.semibold, 30)
         /// Horaires et métadonnées, chiffres alignés.
-        static let meta = font(.medium, 28).monospacedDigit()
-        static let small = font(.semibold, 24)
+        static let meta = font(.medium, 27).monospacedDigit()
+        static let small = font(.medium, 24)
     }
 
     enum Metrics {
@@ -57,7 +62,7 @@ enum Theme {
         /// Bandeau supérieur ; le contenu des écrans commence dessous.
         static let headerHeight: CGFloat = 140
         static let buttonRadius: CGFloat = 20
-        static let rowRadius: CGFloat = 16
+        static let rowRadius: CGFloat = 18
         static let rowHeight: CGFloat = 104
         /// Sept affiches et leurs six intervalles tiennent dans 1760 points.
         static let poster = CGSize(width: 237.7, height: 354)
@@ -72,25 +77,27 @@ enum Theme {
 
 // MARK: - Fond et emblème
 
-/// Grain fourni, plein cadre, sans répétition.
+/// Bleu nuit, éclairé par le haut.
 struct AppBackground: View {
     var body: some View {
         Theme.Palette.background
-            .overlay { Image("Fond").resizable().scaledToFill() }
-            .clipped()
+            .overlay {
+                RadialGradient(colors: [Color(red: 32 / 255, green: 44 / 255, blue: 92 / 255), .clear],
+                               center: UnitPoint(x: 0.6, y: -0.1), startRadius: 0, endRadius: 1300)
+            }
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 }
 
-/// Emblème « Le Seuil » : le fichier fourni, proportions conservées (432 × 529).
+/// Emblème « Éclipse » : anneau de lumière, éclat à minuit.
 struct Emblem: View {
     var height: CGFloat = 64
 
     var body: some View {
-        Image("Seuil").resizable().interpolation(.high)
-            .frame(width: height * 432 / 529, height: height)
+        Image("Eclipse").resizable().interpolation(.high)
+            .frame(width: height, height: height)
             .accessibilityHidden(true)
     }
 }
@@ -106,13 +113,13 @@ private struct CardFocusKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Vrai dans un élément sélectionné (fond vermillon) : textes et pictogrammes passent en blanc.
+    /// Vrai dans un élément sélectionné (fond blanc) : textes et pictogrammes passent à l'encre.
     var onAccent: Bool {
         get { self[OnAccentKey.self] }
         set { self[OnAccentKey.self] = newValue }
     }
 
-    /// Vrai dans une affiche ou une carte sélectionnée : cadre et bandeau vermillon.
+    /// Vrai dans une affiche sélectionnée : elle se soulève et montre son titre.
     var cardFocused: Bool {
         get { self[CardFocusKey.self] }
         set { self[CardFocusKey.self] = newValue }
@@ -124,36 +131,37 @@ private struct AdaptiveText: ViewModifier {
     @Environment(\.onAccent) private var onAccent
 
     func body(content: Content) -> some View {
-        content.foregroundStyle(onAccent ? Theme.Palette.onAccent : rest)
+        content.foregroundStyle(onAccent ? Theme.Palette.onAccent.opacity(rest == Theme.Palette.textPrimary ? 1 : 0.65) : rest)
     }
 }
 
-/// Texte de liste : graisse 600 au repos, 700 sélectionné.
+/// Texte de liste : un peu plus gras quand il est sélectionné.
 private struct ListFont: ViewModifier {
     let size: CGFloat
     @Environment(\.onAccent) private var onAccent
 
     func body(content: Content) -> some View {
-        content.font(Theme.Typeface.font(onAccent ? .bold : .semibold, size))
+        content.font(Theme.Typeface.font(onAccent ? .semibold : .medium, size))
     }
 }
 
 extension View {
     func primaryText() -> some View { modifier(AdaptiveText(rest: Theme.Palette.textPrimary)) }
     func secondaryText() -> some View { modifier(AdaptiveText(rest: Theme.Palette.textSecondary)) }
-    func listFont(_ size: CGFloat = 32) -> some View { modifier(ListFont(size: size)) }
+    func listFont(_ size: CGFloat = 30) -> some View { modifier(ListFont(size: size)) }
 }
 
-/// Choix d'une liste (catégorie, groupe, saison, menu) : le choix courant reste en ivoire et en
+/// Choix d'une liste (catégorie, groupe, saison, menu) : le choix courant reste en blanc et en
 /// gras quand la sélection est ailleurs.
 struct ChoiceLabel: View {
     @Environment(\.onAccent) private var onAccent
     let title: String
     let isCurrent: Bool
+    var size: CGFloat = 30
 
     var body: some View {
         Text(title)
-            .font(isCurrent || onAccent ? Theme.Typeface.bodyStrong : Theme.Typeface.body)
+            .font(Theme.Typeface.font(isCurrent || onAccent ? .semibold : .medium, size))
             .foregroundStyle(onAccent ? Theme.Palette.onAccent : (isCurrent ? Theme.Palette.textPrimary : Theme.Palette.textSecondary))
     }
 }
@@ -210,7 +218,7 @@ enum TitleFitter {
         var candidate = size
         var result = Fit(size: minSize, lines: [text])
         while true {
-            let font = Theme.Typeface.uiFont(.extrabold, candidate)
+            let font = Theme.Typeface.uiFont(.title, candidate)
             // Un titre réduit gagne des lignes, dans la même hauteur.
             let allowed = max(maxLines, Int(CGFloat(maxLines) * size / candidate))
             var lines: [String] = []
@@ -244,16 +252,16 @@ enum TitleFitter {
     }
 }
 
-/// « Sève 7 • En direct » : éléments séparés par un point ivoire.
+/// « Sève 7 • En direct » : éléments séparés par un point.
 struct DottedLine: View {
     let parts: [String]
     var font: Font = Theme.Typeface.body
     var color: Color = Theme.Palette.textPrimary
 
     var body: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 16) {
             ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
-                if index > 0 { Circle().fill(color).frame(width: 12, height: 12) }
+                if index > 0 { Circle().fill(color.opacity(0.5)).frame(width: 7, height: 7) }
                 Text(part).font(font).foregroundStyle(color).lineLimit(1)
                     // La plus longue partie est tronquée la première.
                     .layoutPriority(-Double(part.count))
@@ -264,7 +272,8 @@ struct DottedLine: View {
 
 // MARK: - Boutons
 
-/// Bouton : anthracite au repos, vermillon sélectionné. 88 points (ou 64 pour les actions secondaires).
+/// Bouton en capsule : translucide au repos, blanc et soulevé sélectionné. 80 points (ou 60 pour les
+/// actions secondaires).
 struct ActionButtonStyle: ButtonStyle {
     var compact = false
     var horizontalPadding: CGFloat?
@@ -272,7 +281,7 @@ struct ActionButtonStyle: ButtonStyle {
     var dimsWhenDisabled = true
 
     func makeBody(configuration: Configuration) -> some View {
-        StyledLabel(configuration: configuration, compact: compact, horizontalPadding: horizontalPadding ?? (compact ? 24 : 32),
+        StyledLabel(configuration: configuration, compact: compact, horizontalPadding: horizontalPadding ?? (compact ? 28 : 36),
                     minWidth: minWidth, dimsWhenDisabled: dimsWhenDisabled)
     }
 
@@ -294,9 +303,10 @@ struct ActionButtonStyle: ButtonStyle {
                 .environment(\.onAccent, isFocused)
                 .padding(.horizontal, horizontalPadding)
                 .frame(minWidth: minWidth)
-                .frame(height: compact ? 64 : 88)
-                .background(RoundedRectangle(cornerRadius: compact ? Theme.Metrics.rowRadius : Theme.Metrics.buttonRadius)
-                    .fill(isFocused ? Theme.Palette.accent : Theme.Palette.surface))
+                .frame(height: compact ? 60 : 80)
+                .background(Capsule().fill(isFocused ? Theme.Palette.accent : Theme.Palette.surface))
+                .shadow(color: .black.opacity(isFocused ? 0.45 : 0), radius: 18, y: 10)
+                .scaleEffect(isFocused ? 1.05 : 1)
                 .opacity(configuration.isPressed ? 0.8 : (isEnabled || !dimsWhenDisabled ? 1 : 0.5))
                 .animation(Theme.Motion.quick, value: isFocused)
         }
@@ -314,7 +324,7 @@ private struct ButtonLabelStyle: LabelStyle {
     }
 }
 
-/// Ligne (menu, catégorie, chaîne, réglage) : rien au repos, toute la surface vermillon sélectionnée.
+/// Ligne (catégorie, chaîne, réglage) : rien au repos, toute la surface blanche sélectionnée.
 struct RowButtonStyle: ButtonStyle {
     var height: CGFloat? = Theme.Metrics.rowHeight
     var horizontalPadding: CGFloat = 28
@@ -322,10 +332,16 @@ struct RowButtonStyle: ButtonStyle {
     var fillsWidth = true
     /// Trait de séparation sous la ligne, au repos.
     var separator = false
+    /// Carte : surface visible au repos, légèrement soulevée sélectionnée.
+    var isCard = false
+    /// Capsule (catégories, groupes du guide) ; le choix courant garde une surface.
+    var isCapsule = false
+    var isCurrent = false
 
     func makeBody(configuration: Configuration) -> some View {
         StyledLabel(configuration: configuration, height: height, horizontalPadding: horizontalPadding,
-                    fillsWidth: fillsWidth, separator: separator)
+                    fillsWidth: fillsWidth, separator: separator, isCard: isCard, radius: isCapsule ? 40 : Theme.Metrics.rowRadius,
+                    isCurrent: isCurrent)
     }
 
     private struct StyledLabel: View {
@@ -334,6 +350,9 @@ struct RowButtonStyle: ButtonStyle {
         let horizontalPadding: CGFloat
         let fillsWidth: Bool
         let separator: Bool
+        let isCard: Bool
+        let radius: CGFloat
+        let isCurrent: Bool
         @Environment(\.isFocused) private var isFocused
 
         var body: some View {
@@ -342,8 +361,8 @@ struct RowButtonStyle: ButtonStyle {
                 .padding(.horizontal, horizontalPadding)
                 .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
                 .frame(minHeight: height, maxHeight: height)
-                .background(RoundedRectangle(cornerRadius: Theme.Metrics.rowRadius)
-                    .fill(isFocused ? Theme.Palette.accent : Color.clear))
+                .background(RoundedRectangle(cornerRadius: radius)
+                    .fill(isFocused ? Theme.Palette.accent : (isCard || isCurrent ? Theme.Palette.surface : Color.clear)))
                 .overlay(alignment: .bottom) {
                     if separator, !isFocused {
                         Rectangle().fill(Theme.Palette.separator).frame(height: 2)
@@ -351,6 +370,8 @@ struct RowButtonStyle: ButtonStyle {
                     }
                 }
                 .contentShape(Rectangle())
+                .shadow(color: .black.opacity(isCard && isFocused ? 0.45 : 0), radius: 18, y: 10)
+                .scaleEffect(isCard && isFocused ? 1.025 : 1)
                 .opacity(configuration.isPressed ? 0.8 : 1)
                 .animation(Theme.Motion.quick, value: isFocused)
         }
@@ -370,7 +391,10 @@ struct ArtworkButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .environment(\.cardFocused, isFocused)
+                .shadow(color: .black.opacity(isFocused ? 0.55 : 0), radius: 22, y: 14)
+                .scaleEffect(isFocused ? 1.06 : 1)
                 .opacity(configuration.isPressed ? 0.8 : 1)
+                .animation(.easeOut(duration: 0.18), value: isFocused)
         }
     }
 }
@@ -384,27 +408,30 @@ private struct SelectionFrame: ViewModifier {
             .overlay(alignment: .bottom) {
                 if isFocused {
                     Text(title)
-                        .font(Theme.Typeface.font(.extrabold, 32)).foregroundStyle(Theme.Palette.onAccent)
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: .infinity).frame(height: 64)
+                        .font(Theme.Typeface.font(.semibold, 28)).foregroundStyle(.white)
+                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.86)
+                        .padding(.horizontal, 14).padding(.bottom, 14).padding(.top, 70)
+                        .frame(maxWidth: .infinity)
                         // Sans déborder dans la marge de l'écran, au bord gauche d'une grille.
-                        .background(Theme.Palette.accent, ignoresSafeAreaEdges: [])
+                        .background(LinearGradient(colors: [.black.opacity(0), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom),
+                                    ignoresSafeAreaEdges: [])
                 }
             }
-            .overlay { if isFocused { Rectangle().strokeBorder(Theme.Palette.accent, lineWidth: 6) } }
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(isFocused ? 0.9 : 0.1), lineWidth: isFocused ? 4 : 1)
+            }
     }
 }
 
 extension View {
-    /// Sélection d'un visuel : cadre intérieur vermillon de 6 points et bandeau de 64 points
-    /// portant le titre. L'image garde sa taille et sa place.
+    /// Affiche : coins arrondis ; sélectionnée, filet blanc et titre sur l'image.
     func selectionFrame(title: String) -> some View { modifier(SelectionFrame(title: title)) }
 }
 
 // MARK: - Progression, séparateurs, messages
 
-/// Barre de progression ivoire, avec curseur dans les lecteurs.
+/// Barre de progression dorée, avec curseur dans les lecteurs.
 struct ProgressLine: View {
     var progress: Double
     var height: CGFloat = 12
@@ -415,8 +442,8 @@ struct ProgressLine: View {
         GeometryReader { proxy in
             let position = proxy.size.width * min(1, max(0, progress))
             ZStack(alignment: .leading) {
-                Capsule().fill(onAccent ? Color.white.opacity(0.4) : Theme.Palette.separator).frame(height: height)
-                Capsule().fill(onAccent ? Color.white : Theme.Palette.textPrimary)
+                Capsule().fill(onAccent ? Theme.Palette.onAccent.opacity(0.18) : Color.white.opacity(0.24)).frame(height: height)
+                Capsule().fill(onAccent ? Theme.Palette.onAccent : Theme.Palette.glow)
                     .frame(width: max(height, position), height: height)
                 if knob > 0 {
                     Circle().fill(Theme.Palette.textPrimary).frame(width: knob, height: knob)

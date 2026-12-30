@@ -43,7 +43,7 @@ final class ArtworkCache: @unchecked Sendable {
 }
 
 /// Affiche 2:3, sept par rangée. L'affiche porte son propre titre : il n'est écrit que si l'image
-/// manque, et dans le bandeau vermillon quand elle est sélectionnée.
+/// manque, et sur l'image quand elle est sélectionnée.
 struct PosterCard: View {
     @Environment(\.cardFocused) private var isFocused
     let title: String
@@ -72,7 +72,7 @@ struct PosterCard: View {
             } else {
                 Color(ChannelColor.color(for: title))
                 if !isFocused {
-                    Text(title).font(Theme.Typeface.font(.extrabold, 36)).foregroundStyle(Theme.Palette.textPrimary)
+                    Text(title).font(Theme.Typeface.font(.title, 36)).foregroundStyle(Theme.Palette.textPrimary)
                         .multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.67)
                         .padding(18)
                 }
@@ -81,7 +81,7 @@ struct PosterCard: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .overlay(alignment: .bottom) {
             if let progress, progress > 0 {
-                ProgressLine(progress: progress, height: 8).padding(14).padding(.bottom, isFocused ? 64 : 0)
+                ProgressLine(progress: progress, height: 8).padding(14).opacity(isFocused ? 0 : 1)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -129,6 +129,7 @@ struct DetailVisual: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .clipShape(RoundedRectangle(cornerRadius: 28))
         .task(id: "\(isLoading)|" + urls.map(\.absoluteString).joined(separator: "|")) {
             guard !isLoading else { return }
             for url in urls {

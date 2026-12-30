@@ -15,13 +15,14 @@ protocol GuideLayoutDataSource: AnyObject {
 final class GuideLayout: UICollectionViewLayout {
     static let channelHeaderKind = "channelHeader"
     static let timeHeaderKind = "timeHeader"
+    static let nowLineKind = "nowLine"
 
     weak var dataSource: GuideLayoutDataSource?
 
-    let rowHeight: CGFloat = 80
+    let rowHeight: CGFloat = 90
     let rowSpacing: CGFloat = 8
-    let channelColumnWidth: CGFloat = 256
-    let timeHeaderHeight: CGFloat = 68
+    let channelColumnWidth: CGFloat = 250
+    let timeHeaderHeight: CGFloat = 52
     let itemGap: CGFloat = 8
 
     private var cachedSpans: [Int: [(x: Double, width: Double)]] = [:]
@@ -90,6 +91,13 @@ final class GuideLayout: UICollectionViewLayout {
         time.frame = CGRect(x: offset.x, y: offset.y, width: collectionView.bounds.width, height: timeHeaderHeight)
         time.zIndex = 30
         result.append(time)
+        // Trait de l'heure actuelle, sous la pastille de la frise ; la case sélectionnée passe devant.
+        let line = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: Self.nowLineKind, with: IndexPath(item: 0, section: 0))
+        let nowX = x(for: Date())
+        line.frame = CGRect(x: nowX - 1.5, y: offset.y + timeHeaderHeight - 10, width: 3, height: collectionView.bounds.height - timeHeaderHeight + 10)
+        line.isHidden = nowX < offset.x + channelColumnWidth || Date() > dataSource?.timeline.end ?? .distantPast
+        line.zIndex = 2
+        result.append(line)
         return result
     }
 
