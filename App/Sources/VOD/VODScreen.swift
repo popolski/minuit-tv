@@ -194,12 +194,12 @@ private struct VODShelves: View {
                 }
                 .scrollTargetLayout()
             }
+            // La rangée suivante dépasse jusqu'au bord de l'écran ; la dernière garde la marge du bas.
             .contentMargins(.top, 11, for: .scrollContent)
+            .contentMargins(.bottom, Theme.Metrics.safeVertical, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
-            // Sans coupe explicite, la rangée suivante apparaît dans la marge du bas.
             .clipped()
-            .padding(.bottom, Theme.Metrics.safeVertical)
             // Retour : d'abord le bouton « Catégories », en haut, puis le menu (tvOS).
             .onExitCommand(perform: categoriesFocused || shelves.isEmpty ? nil : {
                 guard let first = shelves.first else { return }
