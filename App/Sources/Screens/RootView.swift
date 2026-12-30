@@ -52,8 +52,6 @@ struct RootView: View {
             Tab(value: AppRouter.Tab.search) { TabPage(tab: .search) { SearchScreen() } } label: { Text("Recherche") }
             Tab(value: AppRouter.Tab.settings) { TabPage(tab: .settings) { SettingsView() } } label: { Text("Réglages") }
         }
-        // Onglet courant en blanc, comme les autres (la couleur d'accent de l'application est vermillon).
-        .tint(.white)
         .onChange(of: router.selectedTab) { router.vodDetail = nil }
         // Fiche ouverte : Retour depuis le menu la ferme, au lieu de quitter l'application.
         .onExitCommand(perform: router.vodDetail == nil ? nil : { router.vodDetail = nil })
