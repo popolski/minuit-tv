@@ -31,6 +31,10 @@ workflows:
         - pattern: main
           include: true
           source: true
+        # Préversion à installer à la main, jamais « latest » : atvloadly ne la suit pas.
+        - pattern: essai
+          include: true
+          source: true
       cancel_previous_builds: true
     scripts:
       - name: Jeton GitHub valide
@@ -83,7 +87,11 @@ workflows:
             exit 1
           fi
           export GH_TOKEN="$GITHUB_TOKEN"
-          TAG="build-$MINUIT_BUILD"
+          if [ "$CM_BRANCH" = main ]; then
+            TAG="build-$MINUIT_BUILD"; NOM="Minuit"; KIND="--latest"
+          else
+            TAG="essai-$MINUIT_BUILD"; NOM="Minuit, essai"; KIND="--prerelease --latest=false"
+          fi
           cat > notes.md <<NOTES
           IPA **non signée** pour atvloadly (signature par votre identifiant Apple à l'installation).
           Construite par Codemagic. Commit : $CM_COMMIT
@@ -91,7 +99,7 @@ workflows:
           NOTES
           gh release create "$TAG" dist/*.ipa dist/SHA256SUMS.txt \
             --repo popolski/minuit-tv --target "$CM_COMMIT" \
-            --title "Minuit $MINUIT_VERSION (build $MINUIT_BUILD)" --notes-file notes.md --latest
+            --title "$NOM $MINUIT_VERSION (build $MINUIT_BUILD)" --notes-file notes.md $KIND
           echo "Release : https://github.com/popolski/minuit-tv/releases/tag/$TAG"
 
     artifacts:

@@ -61,8 +61,6 @@ enum Theme {
         static let rowHeight: CGFloat = 104
         /// Sept affiches et leurs six intervalles tiennent dans 1760 points.
         static let poster = CGSize(width: 237.7, height: 354)
-        /// Quatre cartes et leurs trois intervalles.
-        static let card = CGSize(width: 428, height: 215)
         static let cardSpacing: CGFloat = 16
     }
 

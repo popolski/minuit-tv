@@ -292,7 +292,7 @@ struct PreviewBox: View {
 }
 
 /// Insère la vue de rendu unique du lecteur dans l'aperçu.
-private struct PreviewHost: UIViewRepresentable {
+struct PreviewHost: UIViewRepresentable {
     let controller: PlaybackController
 
     func makeUIView(context: Context) -> PreviewContainerView {

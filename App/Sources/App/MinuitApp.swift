@@ -54,7 +54,7 @@ final class AppRouter {
     /// Groupe de chaînes affiché dans le guide (mémorisé entre les onglets) ; nil : choix initial.
     var guideContext: ChannelListContext?
 
-    enum Tab: Hashable { case home, live, guide, movies, series, search, settings }
+    enum Tab: Hashable { case home, live, guide, library, search, settings }
 
     /// Fiche de film ou de série affichée par-dessus les onglets.
     enum VODDetail: Equatable {

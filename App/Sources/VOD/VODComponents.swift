@@ -142,57 +142,6 @@ struct DetailVisual: View {
     }
 }
 
-/// Carte « Reprendre la lecture » (accueil), au format des cartes du direct : l'affiche entière
-/// sur un fond sobre, l'avancement et le titre.
-struct ContinueCard: View {
-    @Environment(\.cardFocused) private var isFocused
-    let entry: WatchProgress.Entry
-    @State private var image: UIImage?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                Color(ChannelColor.color(for: entry.title))
-                if let image {
-                    let isLandscape = image.size.width / max(1, image.size.height) >= 1.2
-                    Image(uiImage: image).resizable().interpolation(.high)
-                        .aspectRatio(contentMode: isLandscape ? .fill : .fit)
-                        .frame(width: Theme.Metrics.card.width, height: Theme.Metrics.card.height).clipped()
-                } else if !isFocused {
-                    Text(entry.title).font(Theme.Typeface.font(.extrabold, 40)).foregroundStyle(Theme.Palette.textPrimary)
-                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6).padding(24)
-                }
-            }
-            .frame(width: Theme.Metrics.card.width, height: Theme.Metrics.card.height)
-            .overlay(alignment: .bottom) {
-                if !entry.queued {
-                    ProgressLine(progress: entry.fraction, height: 8).padding(14).padding(.bottom, isFocused ? 64 : 0)
-                }
-            }
-            .selectionFrame(title: entry.title)
-            CardCaption(text: entry.title)
-        }
-        .task(id: entry.imageURL) {
-            guard let url = entry.imageURL else { image = nil; return }
-            image = await ArtworkCache.shared.image(for: url, maxPixel: 900)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([entry.title, entry.subtitle].compactMap { $0 }.joined(separator: ", "))
-    }
-}
-
-/// Titre sous une carte ; il s'efface quand le bandeau de sélection le porte déjà.
-struct CardCaption: View {
-    @Environment(\.cardFocused) private var isFocused
-    let text: String
-
-    var body: some View {
-        Text(text).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
-            .frame(width: Theme.Metrics.card.width, height: 42, alignment: .leading)
-            .opacity(isFocused ? 0 : 1)
-    }
-}
-
 enum VODFormat {
     /// « Reste 42 min ».
     static func remaining(position: Double, duration: Double) -> String {

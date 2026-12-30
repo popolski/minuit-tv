@@ -67,14 +67,28 @@ final class MinuitUITests: XCTestCase {
         XCTAssertTrue(onAir.waitForExistence(timeout: 30), "catalogue de démonstration absent")
     }
 
+    /// Menu natif de tvOS, dans l'ordre.
+    private static let tabs = ["Accueil", "Chaînes", "Guide", "Films et séries", "Recherche", "Réglages"]
+
+    private var focusedTab: Int? { Self.tabs.firstIndex { focusedID() == "«\($0)»" } }
+
+    /// Onglet du menu, par son titre.
+    private func tab(_ title: String) -> XCUIElement { app.tabBars.buttons[title].firstMatch }
+
+    private func assertOnMenu(_ message: String) {
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertNotNil(focusedTab, "\(message) (focus \(focusedID()))")
+    }
+
     /// Ouvre un onglet depuis le menu du haut ; le focus reste sur le menu.
-    private func openTab(_ id: String) {
+    private func openTab(_ title: String) {
         var n = 0
-        while !focusedID().hasPrefix("nav-") && n < 4 { press(.menu); n += 1 }
-        n = 0
-        while focusedID() != id && n < 7 { press(.right); n += 1 }
-        XCTAssertEqual(focusedID(), id, "onglet introuvable")
-        press(.select)
+        while focusedTab == nil && n < 4 { press(.menu); Thread.sleep(forTimeInterval: 0.4); n += 1 }
+        guard let start = focusedTab, let target = Self.tabs.firstIndex(of: title) else {
+            return XCTFail("menu inaccessible, focus \(focusedID())")
+        }
+        press(target > start ? .right : .left, times: abs(target - start))
+        XCTAssertEqual(focusedTab, target, "onglet introuvable")
         Thread.sleep(forTimeInterval: 1.5)
     }
 
@@ -88,7 +102,7 @@ final class MinuitUITests: XCTestCase {
 
     /// Écran Chaînes, focus dans la liste « Toutes les chaînes ».
     private func focusChannelList() {
-        openTab("nav-live")
+        openTab("Chaînes")
         move(.down, until: "sidebar-", max: 1)
         if !focusedID().hasPrefix("sidebar-") { move(.left, until: "sidebar-", max: 3) }
         move(.up, until: "sidebar-Toutes les chaînes")
@@ -103,43 +117,58 @@ final class MinuitUITests: XCTestCase {
         waitForCatalog()
         Thread.sleep(forTimeInterval: 1)
         screenshot("01-lancement")
-        XCTAssertTrue(focusedID().hasPrefix("nav-"), "au lancement, le focus doit être sur le menu")
-        assertOnScreen(app.buttons["nav-home"], "menu au lancement")
-        assertOnScreen(app.buttons["nav-settings"], "fin du menu au lancement")
+        assertOnMenu("au lancement, le focus doit être sur le menu")
+        assertOnScreen(tab("Accueil"), "menu au lancement")
+        assertOnScreen(tab("Réglages"), "fin du menu au lancement")
     }
 
+    /// Le direct joue en fond, suit la chaîne sélectionnée, et passe en plein écran.
     func testHome() {
         launch(["-demoLastChannel"])
         waitForCatalog()
+        Thread.sleep(forTimeInterval: 4)
+        screenshot("02-accueil-direct")
         press(.down)
-        XCTAssertEqual(focusedID(), "home-play", "le bouton Regarder est sous le menu")
-        Thread.sleep(forTimeInterval: 1)
-        screenshot("02-accueil-regarder")
+        XCTAssertEqual(focusedID(), "home-play", "« Plein écran » est sous le menu")
+        screenshot("02-accueil-plein-ecran")
         press(.down)
-        XCTAssertTrue(focusedID().hasPrefix("onair-"), "la rangée « À l'antenne » doit être focalisable")
+        XCTAssertTrue(focusedID().hasPrefix("onair-"), "la rangée « Mes chaînes » doit être focalisable")
         for step in 1...6 {
-            Thread.sleep(forTimeInterval: 1)
+            Thread.sleep(forTimeInterval: step == 2 ? 5 : 0.8)
+            log("carte \(step) : focus \(focusedID())")
             screenshot("03-accueil-carte-\(step)")
             press(.right)
         }
         press(.down)
-        XCTAssertTrue(focusedID().hasPrefix("continue-"), "« Reprendre la lecture » suit « À l'antenne »")
-        Thread.sleep(forTimeInterval: 2)
-        screenshot("04-accueil-reprendre")
-        press(.down)
-        Thread.sleep(forTimeInterval: 1)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(focusedID().hasPrefix("onair-"), "une rangée par thème suit « Mes chaînes »")
         screenshot("04-accueil-rangees")
         press(.up)
-        press(.up)
-        XCTAssertTrue(focusedID().hasPrefix("onair-"), "Haut remonte d'une rangée à l'autre, sans sauter au bouton")
-        assertOnScreen(app.buttons["nav-home"], "menu, rangées défilées")
-        press(.menu)
-        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis l'accueil doit mener au menu")
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("04-accueil-remonte")
         press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        press(.menu)
+        assertOnMenu("Retour depuis l'accueil doit mener au menu")
+        Thread.sleep(forTimeInterval: 1)
+        screenshot("04-accueil-retour-menu")
+        assertOnScreen(tab("Accueil"), "menu après Retour")
+        press(.down)
+        if focusedID() != "home-play" { move(.up, until: "home-play", max: 3) }
         press(.select)
         Thread.sleep(forTimeInterval: 5)
-        assertRunning("Regarder")
+        assertRunning("Plein écran")
         screenshot("05-accueil-lecture")
+        var n = 0
+        while !tab("Accueil").exists && n < 4 { press(.menu); Thread.sleep(forTimeInterval: 1); n += 1 }
+        Thread.sleep(forTimeInterval: 4)
+        log("retour du lecteur : focus \(focusedID())")
+        screenshot("06-accueil-retour-lecteur")
+        move(.right, until: "home-programmes", max: 2)
+        press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        assertRunning("Programmes")
+        screenshot("07-accueil-programmes")
     }
 
     // MARK: Chaînes et lecteur
@@ -190,7 +219,7 @@ final class MinuitUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         assertRunning("zapping (▼)")
         var n = 0
-        while !app.buttons["nav-live"].exists && n < 4 { press(.menu); Thread.sleep(forTimeInterval: 1); n += 1 }
+        while !tab("Chaînes").exists && n < 4 { press(.menu); Thread.sleep(forTimeInterval: 1); n += 1 }
         assertRunning("fermeture du lecteur (Retour)")
         screenshot("17-retour-liste")
     }
@@ -203,14 +232,14 @@ final class MinuitUITests: XCTestCase {
         move(.down, until: "channel-501", max: 12)
         Thread.sleep(forTimeInterval: 3)
         screenshot("18-chaines-defilees")
-        assertOnScreen(app.buttons["nav-live"], "menu, liste défilée")
+        assertOnScreen(tab("Chaînes"), "menu, liste défilée")
         press(.menu)
         XCTAssertTrue(focusedID().hasPrefix("sidebar-"), "Retour depuis la liste doit ramener aux catégories")
         press(.down, times: 3)
         Thread.sleep(forTimeInterval: 1)
         screenshot("19-chaines-categorie")
         press(.menu)
-        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis les catégories doit mener au menu")
+        assertOnMenu("Retour depuis les catégories doit mener au menu")
     }
 
     /// Aperçu vidéo dans la fiche de la chaîne, puis plein écran sans rechargement.
@@ -284,7 +313,7 @@ final class MinuitUITests: XCTestCase {
     func testGuideLayout() {
         launch()
         waitForCatalog()
-        openTab("nav-guide")
+        openTab("Guide")
         screenshot("30-guide-ouverture")
         press(.down, times: 4)
         Thread.sleep(forTimeInterval: 3)
@@ -309,8 +338,8 @@ final class MinuitUITests: XCTestCase {
         screenshot("35-guide-bas-gauche")
         press(.menu)
         Thread.sleep(forTimeInterval: 1)
-        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour depuis la grille doit mener au menu")
-        assertOnScreen(app.buttons["nav-guide"], "menu sur le guide")
+        assertOnMenu("Retour depuis la grille doit mener au menu")
+        assertOnScreen(tab("Guide"), "menu sur le guide")
     }
 
     /// La fenêtre du guide (12 h) glisse au bord : la case focalisée ne doit pas changer d'heure.
@@ -318,7 +347,7 @@ final class MinuitUITests: XCTestCase {
         executionTimeAllowance = 180
         launch()
         waitForCatalog()
-        openTab("nav-guide")
+        openTab("Guide")
         press(.down, times: 3)
         Thread.sleep(forTimeInterval: 1)
         // La fenêtre commence 1 h 30 avant maintenant, puis finit 10 h 30 après.
@@ -334,11 +363,11 @@ final class MinuitUITests: XCTestCase {
     func testMoviesDetailAndPlayback() {
         launch()
         waitForCatalog()
-        openTab("nav-movies")
+        openTab("Films et séries")
         let poster = app.descendants(matching: .any)["vod-m9001"].firstMatch
         XCTAssertTrue(poster.waitForExistence(timeout: 15), "films de démonstration absents")
         screenshot("40-films")
-        XCTAssertTrue(move(.down, until: "vod-m", max: 3), "les affiches doivent être atteignables")
+        XCTAssertTrue(move(.down, until: "vod-m", max: 4), "les affiches doivent être atteignables")
         Thread.sleep(forTimeInterval: 1)
         screenshot("41-films-affiche")
         move(.left, until: "vod-m9001", max: 9)
@@ -384,13 +413,16 @@ final class MinuitUITests: XCTestCase {
         press(.menu)
         press(.menu)
         press(.menu)
-        XCTAssertTrue(focusedID().hasPrefix("nav-"), "Retour jusqu'au menu")
+        assertOnMenu("Retour jusqu'au menu")
     }
 
     func testSeriesDetail() {
         launch()
         waitForCatalog()
-        openTab("nav-series")
+        openTab("Films et séries")
+        press(.down)
+        press(.right)
+        Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(app.descendants(matching: .any)["vod-s77"].firstMatch.waitForExistence(timeout: 15), "séries absentes")
         XCTAssertTrue(move(.down, until: "vod-s", max: 3))
         screenshot("50-series")
@@ -410,17 +442,17 @@ final class MinuitUITests: XCTestCase {
     func testSearch() {
         launch()
         waitForCatalog()
-        openTab("nav-search")
+        openTab("Recherche")
         press(.down)
         Thread.sleep(forTimeInterval: 1)
         screenshot("60-recherche")
-        assertOnScreen(app.buttons["nav-search"], "menu sur la recherche")
+        assertOnScreen(tab("Recherche"), "menu sur la recherche")
     }
 
     func testSettingsAndLogin() {
         launch()
         waitForCatalog()
-        openTab("nav-settings")
+        openTab("Réglages")
         press(.down)
         XCTAssertTrue(focusedID().hasPrefix("setting-"), "la liste des réglages doit être sous le menu")
         move(.down, until: "setting-Lecture")
@@ -456,7 +488,7 @@ final class MinuitUITests: XCTestCase {
         press(.select)
         Thread.sleep(forTimeInterval: 1)
         screenshot("67-diagnostics")
-        assertOnScreen(app.buttons["nav-settings"], "menu sur l'écran Diagnostics")
+        assertOnScreen(tab("Réglages"), "menu sur l'écran Diagnostics")
         press(.menu)
         Thread.sleep(forTimeInterval: 0.5)
         move(.up, until: "setting-Compte et serveur")
