@@ -355,7 +355,7 @@ private struct VODNextCard: View {
         }
         .padding(40)
         .frame(width: 800, alignment: .leading)
-        .background(Theme.Palette.background)
+        .background(RoundedRectangle(cornerRadius: 28).fill(Theme.Palette.background.opacity(0.94)))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         .padding(.trailing, Theme.Metrics.safeHorizontal)
         .padding(.bottom, Theme.Metrics.safeVertical)

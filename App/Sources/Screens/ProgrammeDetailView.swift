@@ -56,6 +56,7 @@ struct ProgrammeDetailView: View {
             }
             .frame(width: 760, height: 900, alignment: .topLeading)
             ProgrammeVisual(channel: channel, programme: programme, size: CGSize(width: 960, height: 540))
+                .clipShape(RoundedRectangle(cornerRadius: 28))
         }
         .padding(.top, 100)
         .frame(width: 1920, height: 1080, alignment: .top)

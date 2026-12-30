@@ -11,8 +11,7 @@ final class HomeFocus {
 }
 
 /// « Accueil » : le direct en plein écran. La dernière chaîne regardée joue en fond, sans le son ;
-/// s'arrêter sur une autre chaîne la met à l'image. Composants natifs de tvOS (boutons, cartes,
-/// police du système), sans décor propre à Minuit.
+/// s'arrêter sur une autre chaîne la met à l'image. Composants natifs de tvOS (boutons, cartes).
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
@@ -80,9 +79,9 @@ struct HomeView: View {
     private func row(_ shelf: Shelf) -> some View {
         VStack(alignment: .leading, spacing: 22) {
             HStack(alignment: .firstTextBaseline, spacing: 28) {
-                Text(shelf.title).font(.system(size: 34, weight: .semibold))
+                Text(shelf.title).font(Theme.Typeface.title(36))
                 if let hint = shelf.hint {
-                    Text(hint).font(.system(size: 24)).foregroundStyle(.white.opacity(0.65))
+                    Text(hint).font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary)
                 }
             }
             .lineLimit(1)
@@ -160,70 +159,13 @@ struct HomeView: View {
 
 // MARK: - Direct en fond
 
-/// Image de la chaîne, plein écran : le direct sans le son dès qu'il est prêt ; d'ici là, l'image du
-/// programme ou une teinte sombre. Utilise l'unique lecteur : le clic ne recharge pas le flux.
+/// Seul le fond suit la sélection : les rangées ne sont pas redessinées.
 private struct HomeBackdrop: View {
-    @Environment(AppModel.self) private var app
-    @Environment(AppRouter.self) private var router
-    @Environment(\.scenePhase) private var scenePhase
     let focus: HomeFocus
     let fallback: Channel
     let isDimmed: Bool
-    @State private var artwork: UIImage?
-    @State private var appearance = 0
 
-    private struct Request: Hashable {
-        let channel: ChannelID
-        let isActive: Bool
-        let appearance: Int
-    }
-
-    var body: some View {
-        let controller = app.playback
-        let channel = focus.channel ?? fallback
-        let isOnAir = controller.isPreview && controller.displayedChannel == channel.id
-        let imageURL = app.epg.nowNext(channel.id, at: Date()).now?.imageURL
-        Color.black
-            .overlay {
-                if let artwork {
-                    Image(uiImage: artwork).resizable().scaledToFill()
-                } else {
-                    LinearGradient(colors: [Color(ChannelColor.color(for: channel.name)).opacity(0.7), .black],
-                                   startPoint: .topTrailing, endPoint: .bottomLeading)
-                }
-            }
-            .overlay {
-                if isOnAir {
-                    PreviewHost(controller: controller)
-                        .opacity(controller.phase == .playing ? 1 : 0)
-                        .animation(.easeInOut(duration: 0.4), value: controller.phase == .playing)
-                }
-            }
-            .overlay {
-                LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.7), location: 0.36),
-                                       .init(color: .black.opacity(0), location: 0.7)], startPoint: .bottom, endPoint: .top)
-            }
-            .overlay { Color.black.opacity(isDimmed ? 0.7 : 0) }
-            .clipped()
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
-            .task(id: imageURL) {
-                artwork = nil
-                guard let imageURL else { return }
-                let image = await ArtworkCache.shared.image(for: imageURL, maxPixel: 1920)
-                if !Task.isCancelled { artwork = image }
-            }
-            .onAppear { appearance += 1 }
-            .onDisappear { controller.stopPreview() }
-            // Le flux ne change que si la sélection reste une seconde sur une chaîne.
-            .task(id: Request(channel: channel.id, isActive: scenePhase == .active && !router.isPlayerPresented && router.vodItem == nil,
-                              appearance: appearance)) {
-                guard scenePhase == .active else { return }
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                guard !Task.isCancelled, !router.isPlayerPresented, router.vodItem == nil else { return }
-                controller.startPreview(channel.id)
-            }
-    }
+    var body: some View { LiveBackdrop(channel: focus.channel ?? fallback, style: .home, isDimmed: isDimmed) }
 }
 
 /// Programme en cours sur la chaîne à l'image, et ses deux actions.
@@ -238,24 +180,7 @@ private struct HomeInfo: View {
         VStack(alignment: .leading, spacing: 0) {
             DegradedNotice()
             TimelineView(.periodic(from: .now, by: 30)) { timeline in
-                let current = app.epg.nowNext(channel.id, at: timeline.date).now
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 16) {
-                        Text("DIRECT").font(.system(size: 24, weight: .bold)).foregroundStyle(.black)
-                            .padding(.horizontal, 13).padding(.vertical, 3)
-                            .background(.white, in: .rect(cornerRadius: 8))
-                        Text([app.displayName(channel), current.map { "\($0.start.clockText) – \($0.end.clockText)" }]
-                            .compactMap { $0 }.joined(separator: " · "))
-                            .font(.system(size: 30, weight: .semibold))
-                    }
-                    Text(current?.title ?? app.displayName(channel))
-                        .font(.system(size: 76, weight: .bold))
-                        .minimumScaleFactor(0.6)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .frame(maxWidth: 1500, alignment: .leading)
+                LiveHeadline(channel: channel, programme: app.epg.nowNext(channel.id, at: timeline.date).now, width: 1500)
             }
             HStack(spacing: 32) {
                 Button { router.watch(channel.id, context: .all, app: app) } label: {
@@ -269,6 +194,7 @@ private struct HomeInfo: View {
                 }
                 .accessibilityIdentifier("home-programmes")
             }
+            .font(Theme.Typeface.font(.semibold, 30))
             .padding(.top, 24)
         }
         .padding(.horizontal, HomeView.margin)
@@ -298,8 +224,8 @@ private struct LiveChannelCard: View {
                     tile(progress: current.map { context.date.timeIntervalSince($0.start) / max(1, $0.end.timeIntervalSince($0.start)) })
                         .hoverEffect(.highlight)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(current?.title ?? app.displayName(channel)).font(.system(size: 27, weight: .semibold)).foregroundStyle(.white)
-                        Text(app.displayName(channel)).font(.system(size: 24)).foregroundStyle(.white.opacity(0.7))
+                        Text(current?.title ?? app.displayName(channel)).font(Theme.Typeface.font(.semibold, 26)).foregroundStyle(Theme.Palette.textPrimary)
+                        Text(app.displayName(channel)).font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary)
                     }
                     .lineLimit(1)
                     .frame(width: Self.size.width, alignment: .leading)
@@ -321,17 +247,12 @@ private struct LiveChannelCard: View {
     private func tile(progress: Double?) -> some View {
         RoundedRectangle(cornerRadius: 18).fill(.white.opacity(isFocused ? 0.32 : 0.15))
             .overlay {
-                ChannelLogoView(channel: channel, size: CGSize(width: 180, height: 66), nameFont: .system(size: 34, weight: .bold))
+                ChannelLogoView(channel: channel, size: CGSize(width: 180, height: 66), nameFont: Theme.Typeface.title(34))
                     .offset(y: progress == nil ? 0 : -8)
             }
             .overlay(alignment: .bottom) {
                 if let progress {
-                    Capsule().fill(.white.opacity(0.3))
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(.white).frame(width: 222 * min(1, max(0, progress)))
-                        }
-                        .frame(width: 222, height: 7)
-                        .padding(.bottom, 15)
+                    ProgressLine(progress: progress, height: 6).frame(width: 222).padding(.bottom, 15)
                 }
             }
             .frame(width: Self.size.width, height: Self.size.height)
@@ -365,6 +286,8 @@ struct ShelfRow<Content: View, Accessory: View>: View {
                     .padding(.horizontal, Theme.Metrics.safeHorizontal)
             }
             .scrollIndicators(.hidden)
+            // L'affiche sélectionnée se soulève : elle ne doit pas être coupée.
+            .scrollClipDisabled()
         }
         .focusSection()
     }

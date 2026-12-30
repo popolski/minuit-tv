@@ -6,7 +6,7 @@ import MinuitCore
 struct PreparedLogo {
     let image: UIImage
     let tile: LogoTile.Style
-    /// Logo sombre d'une seule couleur : dessiné en ivoire (illisible sur le fond noir sinon).
+    /// Logo sombre d'une seule couleur : dessiné en blanc (illisible sur le fond sombre sinon), à l'encre sur une sélection.
     let isTinted: Bool
 }
 
@@ -121,8 +121,8 @@ extension Color {
 }
 
 /// Logo de chaîne, sans cadre sur le fond de l'application. Un logo sombre d'une seule couleur
-/// passe en ivoire ; un logo livré avec son propre fond le garde ; un logo sombre à plusieurs
-/// couleurs est posé sur un ivoire pour rester lisible. Sans logo : le nom de la chaîne.
+/// passe en blanc ; un logo livré avec son propre fond le garde ; un logo sombre à plusieurs
+/// couleurs est posé sur un fond blanc pour rester lisible. Sans logo : le nom de la chaîne.
 struct ChannelLogoView: View {
     let channel: Channel
     var size = CGSize(width: 160, height: 64)
@@ -167,12 +167,17 @@ struct ChannelLogoView: View {
             case .solid:
                 image.frame(width: fitted.width, height: fitted.height)
                     .clipShape(RoundedRectangle(cornerRadius: min(16, fitted.height * 0.12)))
+            case .dark where onAccent:
+                // Logo clair fait pour un fond sombre : il disparaîtrait sur la sélection blanche.
+                image.frame(width: fitted.width * 0.84, height: fitted.height * 0.84)
+                    .padding(.horizontal, fitted.width * 0.08).padding(.vertical, fitted.height * 0.08)
+                    .background(RoundedRectangle(cornerRadius: min(16, fitted.height * 0.12)).fill(Theme.Palette.onAccent))
             case .dark:
                 image.frame(width: fitted.width, height: fitted.height)
             case .light:
                 image.frame(width: fitted.width * 0.84, height: fitted.height * 0.84)
                     .padding(.horizontal, fitted.width * 0.08).padding(.vertical, fitted.height * 0.08)
-                    .background(RoundedRectangle(cornerRadius: min(16, fitted.height * 0.12)).fill(Theme.Palette.textPrimary))
+                    .background(RoundedRectangle(cornerRadius: min(16, fitted.height * 0.12)).fill(Color.white))
             }
         }
     }

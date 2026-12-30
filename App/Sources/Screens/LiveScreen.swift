@@ -2,58 +2,44 @@ import SwiftUI
 import UIKit
 import MinuitCore
 
-/// Écran « Chaînes », en trois colonnes : catégories, chaînes avec leur programme en cours, puis
-/// aperçu et informations de la chaîne sélectionnée. L'**aperçu vidéo en direct** (muet) et le
-/// plein écran utilisent le même et unique lecteur : le clic ne recharge pas le flux.
+/// Écran « Chaînes » : catégories, chaînes avec leur programme en cours, puis la chaîne sélectionnée,
+/// dont le **direct** (muet) occupe le fond. Le plein écran utilise le même et unique lecteur : le
+/// clic ne recharge pas le flux.
 struct LiveScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     @FocusState private var categoryFocus: ChannelListContext?
     @State private var focusedChannel: ChannelID?
-    @State private var appearance = 0
 
     var body: some View {
         let context = router.liveContext
-        HStack(alignment: .top, spacing: 0) {
-            CategoryColumn(focused: $categoryFocus)
-                .frame(width: 360)
-                .padding(.leading, 64)
-                .focusSection()
-            VerticalSeparator().padding(.leading, 10).padding(.top, 32).padding(.bottom, 78)
-            ChannelListColumn(context: context, categoryFocus: $categoryFocus, focusedChannel: $focusedChannel)
-                .frame(width: 568)
-                .padding(.leading, 16)
-                .focusSection()
-            VerticalSeparator().padding(.leading, 18).padding(.top, 32).padding(.bottom, 78)
-            Group {
-                // Avant tout déplacement : dernière chaîne regardée, sinon la première de la liste.
-                if let id = focusedChannel ?? app.preferences.lastChannel ?? app.channels(in: context).first?.id,
-                   let channel = app.library.channel(id) {
-                    ChannelDetailPanel(channel: channel, context: context)
+        // Avant tout déplacement : dernière chaîne regardée, sinon la première de la liste.
+        let shown = (focusedChannel ?? app.preferences.lastChannel).flatMap { app.library.channel($0) } ?? app.channels(in: context).first
+        ZStack(alignment: .topLeading) {
+            if let shown { LiveBackdrop(channel: shown, style: .list) }
+            VStack(spacing: 0) {
+                DegradedNotice().padding(.horizontal, Theme.Metrics.safeHorizontal)
+                HStack(alignment: .top, spacing: 0) {
+                    CategoryColumn(focused: $categoryFocus)
+                        .frame(width: 324)
+                        .padding(.leading, 56)
                         .focusSection()
-                } else {
-                    Color.clear
+                    ChannelListColumn(context: context, categoryFocus: $categoryFocus, focusedChannel: $focusedChannel)
+                        .frame(width: 688)
+                        .padding(.leading, 36)
+                        .focusSection()
+                    if let shown {
+                        ChannelDetailPanel(channel: shown, context: context)
+                            .frame(width: ChannelDetailPanel.width)
+                            .padding(.leading, 56)
+                            .focusSection()
+                    }
                 }
+                .frame(maxHeight: 830, alignment: .top)
             }
-            .frame(width: ChannelDetailPanel.width)
-            .padding(.leading, 24)
-            .padding(.top, 32)
+            .padding(.top, 176)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear { appearance += 1 }
-        .onDisappear { app.playback.stopPreview() }
-        // Aperçu : démarre quand le focus reste une seconde sur une chaîne.
-        .task(id: PreviewKey(channel: focusedChannel, appearance: appearance)) {
-            guard let id = focusedChannel else { return }
-            try? await Task.sleep(nanoseconds: 1_100_000_000)
-            guard !Task.isCancelled, !router.isPlayerPresented else { return }
-            app.playback.startPreview(id)
-        }
-    }
-
-    private struct PreviewKey: Hashable {
-        let channel: ChannelID?
-        let appearance: Int
     }
 }
 
@@ -65,29 +51,24 @@ private struct CategoryColumn: View {
     var focused: FocusState<ChannelListContext?>.Binding
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Catégories").font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary)
-                .frame(height: 56).padding(.leading, 16)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 5) {
-                    ForEach(entries, id: \.context) { entry in
-                        Button { router.liveContext = entry.context } label: {
-                            // Nom entier sur deux lignes s'il le faut.
-                            ChoiceLabel(title: entry.title, isCurrent: entry.context == router.liveContext)
-                                .lineLimit(2).multilineTextAlignment(.leading)
-                                .padding(.vertical, 10).frame(minHeight: 64)
-                        }
-                        .buttonStyle(RowButtonStyle(height: nil, horizontalPadding: 16))
-                        .focused(focused, equals: entry.context)
-                        .accessibilityIdentifier("sidebar-\(entry.title)")
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 6) {
+                ForEach(entries, id: \.context) { entry in
+                    let isCurrent = entry.context == router.liveContext
+                    Button { router.liveContext = entry.context } label: {
+                        // Nom entier sur deux lignes s'il le faut.
+                        ChoiceLabel(title: entry.title, isCurrent: isCurrent, size: 28)
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                            .padding(.vertical, 10).frame(minHeight: 62)
                     }
+                    .buttonStyle(RowButtonStyle(height: nil, horizontalPadding: 24, isCapsule: true, isCurrent: isCurrent))
+                    .focused(focused, equals: entry.context)
+                    .accessibilityIdentifier("sidebar-\(entry.title)")
                 }
             }
-            .scrollIndicators(.hidden)
-            .frame(height: 754)
-            .padding(.top, 27)
+            .padding(.vertical, 14)
         }
-        .padding(.top, 28)
+        .scrollIndicators(.hidden)
         .defaultFocus(focused, router.liveContext)
         .onChange(of: focused.wrappedValue) { _, value in
             // La liste suit le focus, comme dans les réglages tvOS.
@@ -115,19 +96,17 @@ private struct ChannelListColumn: View {
 
     var body: some View {
         let channels = app.channels(in: context)
-        VStack(alignment: .leading, spacing: 0) {
-            Text(context.title(in: app)).font(Theme.Typeface.section).foregroundStyle(Theme.Palette.textPrimary)
-                .lineLimit(1).frame(height: 56).padding(.leading, 21)
+        Group {
             if channels.isEmpty {
                 emptyState
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 2) {
+                    LazyVStack(spacing: 10) {
                         ForEach(channels) { channel in
                             Button { router.watch(channel.id, context: context, app: app) } label: {
                                 ChannelRowContent(channel: channel)
                             }
-                            .buttonStyle(RowButtonStyle(separator: true))
+                            .buttonStyle(RowButtonStyle(height: 106, horizontalPadding: 26, isCard: true))
                             .focused($focused, equals: channel.id)
                             .accessibilityIdentifier("channel-\(channel.id.rawValue)")
                             .contextMenu {
@@ -143,15 +122,15 @@ private struct ChannelListColumn: View {
                         }
                     }
                     .scrollTargetLayout()
+                    // Place pour la carte soulevée.
+                    .padding(.horizontal, 14)
                 }
+                .contentMargins(.vertical, 14, for: .scrollContent)
                 .scrollTargetBehavior(.viewAligned)
                 .scrollIndicators(.hidden)
-                // Sept lignes entières et leurs traits.
-                .frame(height: 742)
-                .padding(.top, 8)
             }
         }
-        .padding(.top, 28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .defaultFocus($focused, app.preferences.lastChannel)
         // Retour : de la liste des chaînes vers la catégorie, à gauche (pas de sortie de l'app).
         .onExitCommand { categoryFocus.wrappedValue = context }
@@ -185,7 +164,7 @@ extension ChannelListContext {
     }
 }
 
-// MARK: - Aperçu et informations
+// MARK: - Chaîne sélectionnée
 
 private struct ChannelDetailPanel: View {
     @Environment(AppModel.self) private var app
@@ -193,46 +172,23 @@ private struct ChannelDetailPanel: View {
     let channel: Channel
     let context: ChannelListContext
 
-    static let width: CGFloat = 776
+    static let width: CGFloat = 680
 
     var body: some View {
         let variants = app.library.variants(of: channel.id)
         TimelineView(.periodic(from: .now, by: 30)) { timeline in
-            let now = timeline.date
-            let upcoming = app.epg.programmes(channel.id, in: DateInterval(start: now, end: now.addingTimeInterval(8 * 3600)))
-            let current = upcoming.first { $0.isAiring(at: now) }
-            let next = upcoming.first { $0.start >= now }
+            let (current, next) = app.epg.nowNext(channel.id, at: timeline.date)
             VStack(alignment: .leading, spacing: 0) {
-                PreviewBox(channel: channel, programme: current, size: CGSize(width: Self.width, height: 402))
-                DottedLine(parts: [app.displayName(channel), "En direct", QualityBadge.parse(channel.name)?.rawValue].compactMap { $0 })
-                    .frame(height: 42).padding(.top, 24)
-                TitleText(text: current?.title ?? app.displayName(channel), size: 64, lineHeight: 72, width: Self.width,
-                          maxLines: current?.summary == nil ? 2 : 1, minSize: 40)
-                    .padding(.top, 6)
-                if let current {
-                    if let category = current.category {
-                        Text(category).font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1).frame(height: 36)
-                    }
-                    HStack(spacing: 24) {
-                        Text(current.start.clockText)
-                        ProgressLine(progress: current.progress(at: now))
-                        Text(current.end.clockText)
-                    }
-                    .font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textPrimary)
-                    .frame(height: 36).padding(.top, 12)
-                    if let summary = current.summary {
-                        Text(summary).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary)
-                            .lineLimit(2).padding(.top, 16)
-                    }
-                } else {
-                    Text("Programme non communiqué").font(Theme.Typeface.meta).foregroundStyle(Theme.Palette.textSecondary)
-                        .frame(height: 36).padding(.top, 8)
+                Spacer(minLength: 0)
+                LiveHeadline(channel: channel, programme: current, size: 68, width: Self.width, maxLines: 2)
+                if let summary = current?.summary {
+                    Text(summary).font(Theme.Typeface.font(.medium, 27)).foregroundStyle(Theme.Palette.textSecondary)
+                        .lineSpacing(5).lineLimit(3).padding(.top, 14)
                 }
                 if let next {
-                    Text("Ensuite à \(next.start.clockText) · \(next.title)").font(Theme.Typeface.meta)
-                        .foregroundStyle(Theme.Palette.textSecondary).lineLimit(1).frame(height: 36).padding(.top, 10)
+                    (Text(next.start.clockText).foregroundStyle(Theme.Palette.glow) + Text("   " + next.title).foregroundStyle(Theme.Palette.textPrimary))
+                        .font(Theme.Typeface.meta).lineLimit(1).padding(.top, 22)
                 }
-                Spacer(minLength: 0)
                 if !variants.isEmpty {
                     // Une seule ligne par chaîne dans la liste : les autres versions se choisissent ici.
                     HStack(spacing: 16) {
@@ -243,49 +199,14 @@ private struct ChannelDetailPanel: View {
                             .buttonStyle(ActionButtonStyle(compact: true))
                         }
                     }
+                    .padding(.top, 30)
                 }
             }
-            .frame(height: 848, alignment: .top)
+            .padding(.bottom, 14)
+            .frame(maxHeight: .infinity, alignment: .bottomLeading)
         }
         .onAppear { app.epg.ensureFresh([channel.id]) }
         .onChange(of: channel.id) { _, id in app.epg.ensureFresh([id]) }
-    }
-}
-
-/// Cadre d'aperçu : vidéo en direct (muette) quand l'aperçu concerne cette chaîne, sinon visuel du
-/// programme. Partagé avec le guide (format réduit).
-struct PreviewBox: View {
-    @Environment(AppModel.self) private var app
-    let channel: Channel
-    let programme: Programme?
-    let size: CGSize
-
-    var body: some View {
-        let controller = app.playback
-        let previewing = controller.isPreview && controller.displayedChannel == channel.id
-        ZStack {
-            ProgrammeVisual(channel: channel, programme: programme, size: size)
-                .id("\(channel.id.rawValue)-\(programme?.id ?? "")")
-            if previewing {
-                PreviewHost(controller: controller)
-                    .opacity(controller.phase == .playing ? 1 : 0)
-                    .animation(Theme.Motion.standard, value: controller.phase == .playing)
-                switch controller.phase {
-                case .tuning where size.width > 400, .recovering where size.width > 400:
-                    ProgressView().tint(Theme.Palette.textPrimary)
-                case .failed where size.width > 400:
-                    Text("Aperçu indisponible").font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textPrimary)
-                        .padding(.horizontal, 20).padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.Palette.background))
-                        .padding(16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                default:
-                    EmptyView()
-                }
-            }
-        }
-        .frame(width: size.width, height: size.height)
-        .clipped()
     }
 }
 
@@ -355,15 +276,21 @@ struct ChannelRowContent: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let current = app.epg.nowNext(channel.id, at: context.date).now
             HStack(spacing: 24) {
-                ChannelLogoView(channel: channel, size: CGSize(width: 160, height: 68), alignment: .leading)
+                ChannelLogoView(channel: channel, size: isDetailed ? CGSize(width: 160, height: 68) : CGSize(width: 136, height: 56), alignment: .leading)
                 if isDetailed {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(app.displayName(channel)).listFont().primaryText().lineLimit(1)
                         Text(detail(current)).font(Theme.Typeface.meta).secondaryText().lineLimit(1)
                     }
                 } else {
-                    Text(current?.title ?? app.displayName(channel)).listFont().primaryText()
-                        .lineLimit(2).multilineTextAlignment(.leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(current?.title ?? app.displayName(channel)).font(Theme.Typeface.bodyStrong).primaryText()
+                        Text(current == nil ? "Programme non communiqué" : app.displayName(channel)).font(Theme.Typeface.small).secondaryText()
+                        if let current {
+                            ProgressLine(progress: current.progress(at: context.date), height: 5).padding(.top, 6)
+                        }
+                    }
+                    .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if isCurrent {

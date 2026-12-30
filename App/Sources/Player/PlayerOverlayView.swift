@@ -1,9 +1,9 @@
 import SwiftUI
 import MinuitCore
 
-/// Surcouche du lecteur : l'image n'est jamais assombrie.
-/// - bandeau opaque en bas : chaîne, programme, progression, puis les boutons (mode commandes) ;
-/// - panneaux latéraux opaques : chaînes, programmes, audio et informations.
+/// Surcouche du lecteur :
+/// - bandeau fondu dans le bas de l'image : chaîne, programme, progression, puis les boutons (mode commandes) ;
+/// - panneaux latéraux presque opaques : chaînes, programmes, audio et informations.
 struct PlayerOverlayView: View {
     let app: AppModel
     @Bindable var controller: PlaybackController
@@ -67,7 +67,7 @@ struct PlayerOverlayView: View {
 
 // MARK: - Éléments communs aux deux lecteurs
 
-/// Bandeau opaque au bas de l'écran.
+/// Bandeau au bas de l'écran, fondu dans l'image.
 struct PlayerPanel<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -76,10 +76,15 @@ struct PlayerPanel<Content: View>: View {
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, Theme.Metrics.safeHorizontal)
-                .padding(.top, 28)
+                .padding(.top, 200)
                 .padding(.bottom, Theme.Metrics.safeVertical)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.Palette.background)
+                .background {
+                    LinearGradient(stops: [.init(color: Theme.Palette.background.opacity(0), location: 0),
+                                           .init(color: Theme.Palette.background.opacity(0.8), location: 0.45),
+                                           .init(color: Theme.Palette.background.opacity(0.96), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
         }
         .ignoresSafeArea()
     }
@@ -95,7 +100,7 @@ struct PlayerTitle: View {
     }
 }
 
-/// Panneau latéral opaque, sur toute la hauteur.
+/// Panneau latéral, sur toute la hauteur.
 struct SidePanel<Content: View>: View {
     let edge: HorizontalEdge
     let width: CGFloat
@@ -108,7 +113,7 @@ struct SidePanel<Content: View>: View {
             .padding(edge == .leading ? .trailing : .leading, 28)
             .frame(width: width)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(Theme.Palette.background)
+            .background(Theme.Palette.background.opacity(0.94))
             .frame(maxWidth: .infinity, alignment: edge == .leading ? .leading : .trailing)
             .ignoresSafeArea()
     }
@@ -121,7 +126,7 @@ struct PlayerNotice: View {
     var body: some View {
         Text(text).font(Theme.Typeface.body).foregroundStyle(Theme.Palette.textPrimary)
             .padding(.horizontal, 32).frame(height: 72)
-            .background(RoundedRectangle(cornerRadius: Theme.Metrics.rowRadius).fill(Theme.Palette.background))
+            .background(Capsule().fill(Theme.Palette.background.opacity(0.9)))
     }
 }
 

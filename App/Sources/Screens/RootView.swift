@@ -7,6 +7,13 @@ struct RootView: View {
     @Environment(AppRouter.self) private var router
     @State private var showCrashReport = CrashReporter.lastReport != nil && !DemoMode.isEnabled
 
+    init() {
+        // Menu natif de tvOS, dans la police de l'application.
+        for state in [UIControl.State.normal, .selected, .focused] {
+            UITabBarItem.appearance().setTitleTextAttributes([.font: Theme.Typeface.uiFont(.semibold, 29)], for: state)
+        }
+    }
+
     var body: some View {
         @Bindable var router = router
         GeometryReader { screen in
@@ -46,8 +53,8 @@ struct RootView: View {
         @Bindable var router = router
         return TabView(selection: $router.selectedTab) {
             Tab(value: AppRouter.Tab.home) { TabPage(tab: .home, isFullScreen: true) { HomeView() } } label: { Text("Accueil") }
-            Tab(value: AppRouter.Tab.live) { TabPage(tab: .live) { LiveScreen() } } label: { Text("Chaînes") }
-            Tab(value: AppRouter.Tab.guide) { TabPage(tab: .guide) { GuideScreen() } } label: { Text("Guide") }
+            Tab(value: AppRouter.Tab.live) { TabPage(tab: .live, isFullScreen: true) { LiveScreen() } } label: { Text("Chaînes") }
+            Tab(value: AppRouter.Tab.guide) { TabPage(tab: .guide, isFullScreen: true) { GuideScreen() } } label: { Text("Guide") }
             Tab(value: AppRouter.Tab.library) { TabPage(tab: .library) { LibraryScreen() } } label: { Text("Films et séries") }
             Tab(value: AppRouter.Tab.search) { TabPage(tab: .search) { SearchScreen() } } label: { Text("Recherche") }
             Tab(value: AppRouter.Tab.settings) { TabPage(tab: .settings) { SettingsView() } } label: { Text("Réglages") }
@@ -62,7 +69,7 @@ struct RootView: View {
 private struct TabPage<Content: View>: View {
     @Environment(AppRouter.self) private var router
     let tab: AppRouter.Tab
-    /// L'accueil occupe aussi la place du menu.
+    /// Accueil, chaînes et guide : l'image passe aussi sous le menu.
     var isFullScreen = false
     @ViewBuilder let content: Content
 
@@ -101,10 +108,10 @@ private struct ClockCorner: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             TimelineView(.periodic(from: .now, by: 20)) { context in
-                Text(context.date.clockText).font(.system(size: 31, weight: .semibold).monospacedDigit())
+                Text(context.date.clockText).font(Theme.Typeface.font(.semibold, 30).monospacedDigit())
             }
             if let expiryNotice {
-                Text(expiryNotice).font(.system(size: 24)).foregroundStyle(.white.opacity(0.7))
+                Text(expiryNotice).font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary)
             }
         }
         .foregroundStyle(.white)

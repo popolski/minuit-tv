@@ -9,7 +9,9 @@ final class ProgrammeCell: UICollectionViewCell {
     struct Model: Equatable {
         var title: String
         var timeText: String
+        var startText: String
         var isPast: Bool
+        var isLive: Bool
         var isGap: Bool
     }
 
@@ -28,8 +30,17 @@ final class ProgrammeCell: UICollectionViewCell {
         coordinator.addCoordinatedAnimations { [weak self] in
             guard let self else { return }
             self.render(focused: self.isFocused)
+            self.raise()
         }
     }
+
+    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
+        super.apply(layoutAttributes)
+        raise()
+    }
+
+    /// La case sélectionnée passe devant le trait de l'heure actuelle.
+    private func raise() { layer.zPosition = isFocused ? 5 : 1 }
 
     private func render(focused: Bool) {
         guard let model else { return }
@@ -53,22 +64,36 @@ final class ProgrammeCell: UICollectionViewCell {
     }
 }
 
-/// Le titre seul, comme sur la maquette ; horaires et résumé sont dans la ligne d'information du haut.
+/// Titre et horaires, selon la place : une case étroite ne garde que l'heure de début, puis rien.
 private struct ProgrammeCellContent: View {
     let model: ProgrammeCell.Model
     let focused: Bool
 
     var body: some View {
-        Text(model.title)
-            .font(focused ? Theme.Typeface.bodyStrong : Theme.Typeface.body)
-            .foregroundStyle(focused ? Theme.Palette.onAccent
-                             : (model.isGap || model.isPast ? Theme.Palette.textSecondary : Theme.Palette.textPrimary))
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            VStack(alignment: .leading, spacing: 1) {
+                if width >= 90 {
+                    Text(model.title).font(Theme.Typeface.font(model.isLive || focused ? .semibold : .medium, 28))
+                        .foregroundStyle(focused ? Theme.Palette.onAccent : (model.isGap || model.isPast ? Theme.Palette.textSecondary : Theme.Palette.textPrimary))
+                    if !model.isGap {
+                        Text(width < 210 ? model.startText : model.timeText).font(Theme.Typeface.small.monospacedDigit())
+                            .foregroundStyle(focused ? Theme.Palette.onAccent.opacity(0.65) : Color.white.opacity(0.56))
+                    }
+                }
+            }
             .lineLimit(1)
-            .padding(.leading, 24)
-            .padding(.trailing, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12).fill(focused ? Theme.Palette.accent : Theme.Palette.surface))
-            .accessibilityHidden(true)
+            .padding(.leading, width < 150 ? 12 : 22)
+            .padding(.trailing, 10)
+            .frame(width: width, height: proxy.size.height, alignment: .leading)
+        }
+        .background(RoundedRectangle(cornerRadius: 14).fill(fill))
+        .accessibilityHidden(true)
+    }
+
+    private var fill: Color {
+        if focused { return Theme.Palette.accent }
+        return .white.opacity(model.isLive ? 0.18 : (model.isGap || model.isPast ? 0.045 : 0.085))
     }
 }
 
@@ -77,16 +102,21 @@ final class ChannelHeaderView: UICollectionReusableView {
     static let reuseIdentifier = "channelHeader"
     private var hostingView: UIView?
 
+    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
+        super.apply(layoutAttributes)
+        // Au-dessus des cases, dont la profondeur est fixée à la main (voir ProgrammeCell.raise).
+        layer.zPosition = CGFloat(layoutAttributes.zIndex)
+    }
+
     func configure(channel: Channel, name: String, isFavorite: Bool) {
         hostingView?.removeFromSuperview()
         let view = UIHostingConfiguration {
             HStack(spacing: 8) {
-                ChannelLogoView(channel: channel, size: CGSize(width: 184, height: 60), alignment: .leading)
+                ChannelLogoView(channel: channel, size: CGSize(width: 180, height: 58), alignment: .leading)
                 if isFavorite {
-                    Image(systemName: "star.fill").font(.system(size: 24)).foregroundStyle(Theme.Palette.textPrimary)
+                    Image(systemName: "star.fill").font(.system(size: 24)).foregroundStyle(Theme.Palette.glow)
                 }
             }
-            .padding(.leading, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(Theme.Palette.background)
             .accessibilityElement(children: .ignore)
@@ -102,31 +132,51 @@ final class ChannelHeaderView: UICollectionReusableView {
     }
 }
 
-/// Frise horaire collante : heures au-dessus d'un axe gradué, heure actuelle en gras avec son
-/// repère ivoire. Recalculée à chaque application d'attributs (la vue suit le défilement).
+/// Trait vertical de l'heure actuelle.
+final class NowLineView: UICollectionReusableView {
+    static let reuseIdentifier = "nowLine"
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor(Theme.Palette.glow)
+        isUserInteractionEnabled = false
+    }
+
+    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
+        super.apply(layoutAttributes)
+        // Au-dessus des cases, dont la profondeur est fixée à la main (voir ProgrammeCell.raise).
+        layer.zPosition = CGFloat(layoutAttributes.zIndex)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+}
+
+/// Frise horaire collante : les demi-heures, et l'heure actuelle dans une pastille dorée. Recalculée
+/// à chaque application d'attributs (la vue suit le défilement).
 final class TimeHeaderView: UICollectionReusableView {
     static let reuseIdentifier = "timeHeader"
     private var labels: [UILabel] = []
     private let nowLabel = UILabel()
-    private let axis = CAShapeLayer()
-    private let marker = CAShapeLayer()
+    /// Relie la pastille au trait de la grille.
+    private let stem = UIView()
     private var timeline: GuideTimeline?
     private var channelColumnWidth: CGFloat = 0
     private var offsetX: CGFloat = 0
 
-    private static let axisY: CGFloat = 56
+    private static let nowSize = CGSize(width: 104, height: 38)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = UIColor(Theme.Palette.background)
-        axis.strokeColor = UIColor(Theme.Palette.textSecondary).cgColor
-        axis.fillColor = nil
-        axis.lineWidth = 2
-        marker.fillColor = UIColor(Theme.Palette.textPrimary).cgColor
-        layer.addSublayer(axis)
-        layer.addSublayer(marker)
-        nowLabel.font = Theme.Typeface.uiFont(.extrabold, 32)
-        nowLabel.textColor = UIColor(Theme.Palette.textPrimary)
+        nowLabel.font = Theme.Typeface.uiFont(.bold, 26)
+        nowLabel.textColor = UIColor(Theme.Palette.onAccent)
+        nowLabel.textAlignment = .center
+        nowLabel.backgroundColor = UIColor(Theme.Palette.glow)
+        nowLabel.layer.cornerRadius = Self.nowSize.height / 2
+        nowLabel.layer.masksToBounds = true
+        nowLabel.bounds = CGRect(origin: .zero, size: Self.nowSize)
+        stem.backgroundColor = UIColor(Theme.Palette.glow)
+        addSubview(stem)
         addSubview(nowLabel)
     }
 
@@ -141,59 +191,45 @@ final class TimeHeaderView: UICollectionReusableView {
 
     override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
         super.apply(layoutAttributes)
+        // Au-dessus des cases, dont la profondeur est fixée à la main (voir ProgrammeCell.raise).
+        layer.zPosition = CGFloat(layoutAttributes.zIndex)
         offsetX = layoutAttributes.frame.minX
         refresh()
     }
 
-    /// Replace les heures et le repère de l'heure actuelle.
+    /// Replace les heures et celle de l'instant.
     func refresh() {
         guard let timeline else { return }
         let now = Date()
         let nowX = channelColumnWidth + CGFloat(timeline.x(for: now)) - offsetX
         let showsNow = nowX >= channelColumnWidth && nowX <= bounds.width && now >= timeline.origin && now <= timeline.end
         nowLabel.isHidden = !showsNow
+        stem.isHidden = !showsNow
+        stem.frame = CGRect(x: nowX - 1.5, y: 22, width: 3, height: bounds.height - 22)
         nowLabel.text = now.clockText
-        nowLabel.sizeToFit()
-        nowLabel.center = CGPoint(x: min(nowX, bounds.width - nowLabel.bounds.width / 2), y: 18)
+        nowLabel.center = CGPoint(x: min(nowX, bounds.width - Self.nowSize.width / 2), y: 22)
 
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: channelColumnWidth, y: Self.axisY))
-        path.addLine(to: CGPoint(x: bounds.width, y: Self.axisY))
         var index = 0
         for tick in timeline.ticks(stepMinutes: 30) {
             let x = channelColumnWidth + CGFloat(tick.x) - offsetX
-            guard x >= channelColumnWidth, x <= bounds.width else { continue }
-            path.move(to: CGPoint(x: x, y: Self.axisY))
-            path.addLine(to: CGPoint(x: x, y: Self.axisY - 16))
-            // L'heure ronde s'efface sous l'heure actuelle quand elles se touchent.
-            if showsNow, abs(x - nowX) < 100 { continue }
+            guard x >= channelColumnWidth - 1, x <= bounds.width - 80 else { continue }
             let label: UILabel
             if index < labels.count {
                 label = labels[index]
             } else {
                 label = UILabel()
-                label.font = Theme.Typeface.uiFont(.medium, 28)
-                label.textColor = UIColor(Theme.Palette.textPrimary)
-                addSubview(label)
+                label.font = Theme.Typeface.uiFont(.medium, 26)
+                label.textColor = UIColor(Theme.Palette.textSecondary)
+                insertSubview(label, belowSubview: stem)
                 labels.append(label)
             }
-            label.isHidden = false
             label.text = tick.label
             label.sizeToFit()
-            label.center = CGPoint(x: min(x, bounds.width - label.bounds.width / 2), y: 18)
+            label.frame.origin = CGPoint(x: x + 4, y: 22 - label.bounds.height / 2)
+            // L'heure ronde s'efface quand l'heure actuelle la touche.
+            label.isHidden = showsNow && label.frame.insetBy(dx: -10, dy: 0).intersects(nowLabel.frame)
             index += 1
         }
         for extra in labels.dropFirst(index) { extra.isHidden = true }
-
-        let triangle = CGMutablePath()
-        if showsNow {
-            triangle.addLines(between: [CGPoint(x: nowX - 13, y: 38), CGPoint(x: nowX + 13, y: 38), CGPoint(x: nowX, y: 54)])
-            triangle.closeSubpath()
-        }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        axis.path = path
-        marker.path = triangle
-        CATransaction.commit()
     }
 }

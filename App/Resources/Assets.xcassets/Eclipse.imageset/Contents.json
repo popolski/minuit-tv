@@ -3,12 +3,7 @@
     {
       "idiom": "universal",
       "scale": "1x",
-      "filename": "fond.png"
-    },
-    {
-      "idiom": "universal",
-      "scale": "2x",
-      "filename": "fond@2x.png"
+      "filename": "eclipse.png"
     }
   ],
   "info": {

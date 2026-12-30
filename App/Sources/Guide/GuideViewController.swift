@@ -25,6 +25,8 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     private var focusedRow = 0
     /// Case qui doit reprendre le focus pendant un glissement de la fenêtre.
     private var keptIndexPath: IndexPath?
+    /// Départ de l'écran : après une longue absence, le guide revient à maintenant.
+    private var leftAt: Date?
 
     static let windowHours: Double = 12
     /// Deux heures à l'écran, comme sur la maquette.
@@ -57,6 +59,8 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
                                 withReuseIdentifier: ChannelHeaderView.reuseIdentifier)
         collectionView.register(TimeHeaderView.self, forSupplementaryViewOfKind: GuideLayout.timeHeaderKind,
                                 withReuseIdentifier: TimeHeaderView.reuseIdentifier)
+        collectionView.register(NowLineView.self, forSupplementaryViewOfKind: GuideLayout.nowLineKind,
+                                withReuseIdentifier: NowLineView.reuseIdentifier)
         view.addSubview(collectionView)
         reloadChannels()
         observeEPG()
@@ -66,7 +70,8 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         super.viewDidAppear(animated)
         observing = true
         if channels.count != app.channels(in: context).count { reloadChannels() }
-        scrollToNow(animated: false)
+        // Retour d'une fiche ou du lecteur : le guide reste où il était.
+        if leftAt.map({ Date().timeIntervalSince($0) > 1800 }) ?? true { jump(to: Date()) }
         requestVisibleEPG()
         // L'heure actuelle avance dans la frise même sans défilement.
         clockTimer?.invalidate()
@@ -76,6 +81,8 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
                 for case let header as TimeHeaderView in collectionView.visibleSupplementaryViews(ofKind: GuideLayout.timeHeaderKind) {
                     header.refresh()
                 }
+                // Le trait de l'heure avance aussi.
+                collectionView.collectionViewLayout.invalidateLayout()
             }
         }
     }
@@ -83,6 +90,7 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         observing = false
+        leftAt = Date()
         clockTimer?.invalidate()
     }
 
@@ -156,53 +164,50 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
 
     // MARK: Fenêtre temporelle
 
-    func scrollToNow(animated: Bool) {
-        // La demi-heure en cours commence juste après la colonne des chaînes.
-        let halfHour = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 1800).rounded(.down) * 1800)
-        let x = max(0, layout.x(for: halfHour) - layout.channelColumnWidth - 36)
-        collectionView.setContentOffset(CGPoint(x: x, y: collectionView.contentOffset.y), animated: animated)
+    /// Montre une autre heure : maintenant, ce soir, demain soir.
+    func jump(to date: Date) {
+        timeline = GuideTimeline.around(date, pastHours: 1.5, futureHours: Self.windowHours - 1.5,
+                                        pointsPerMinute: Self.pointsPerMinute, timeZone: .current)
+        slotCache.removeAll()
+        layout.invalidateRows()
+        // Sinon la grille redonnerait le focus au même numéro de case, à une tout autre heure.
+        collectionView.remembersLastFocusedIndexPath = false
+        collectionView.reloadData()
+        collectionView.layoutIfNeeded()
+        // La demi-heure commence juste après la colonne des chaînes.
+        let halfHour = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 1800).rounded(.down) * 1800)
+        collectionView.setContentOffset(CGPoint(x: max(0, layout.x(for: halfHour) - layout.channelColumnWidth),
+                                                y: collectionView.contentOffset.y), animated: false)
+        requestVisibleEPG()
     }
 
-    /// Fait glisser la fenêtre. Au bord de la grille, `kept` désigne la case focalisée : elle garde
+    /// Fait glisser la fenêtre au bord de la grille. `kept` désigne la case focalisée : elle garde
     /// le focus et l'heure affichée ne bouge pas, seule la suite devient atteignable.
-    func shiftWindow(byHours hours: Double, keeping kept: (row: Int, date: Date)? = nil) {
+    private func shiftWindow(byHours hours: Double, keeping kept: (row: Int, date: Date)) {
         let origin = timeline.origin.addingTimeInterval(hours * 3600)
         timeline = GuideTimeline(origin: origin, end: origin.addingTimeInterval(Self.windowHours * 3600),
                                  pointsPerMinute: Self.pointsPerMinute, timeZone: .current)
         slotCache.removeAll()
         layout.invalidateRows()
-        if let kept {
-            // Sinon la grille redonnerait le focus au même numéro de case, six heures plus loin.
-            keptIndexPath = slots(kept.row).lastIndex { $0.interval.start <= kept.date }.map { IndexPath(item: $0, section: kept.row) }
-            collectionView.remembersLastFocusedIndexPath = false
-        }
+        // Sinon la grille redonnerait le focus au même numéro de case, six heures plus loin.
+        keptIndexPath = slots(kept.row).lastIndex { $0.interval.start <= kept.date }.map { IndexPath(item: $0, section: kept.row) }
+        collectionView.remembersLastFocusedIndexPath = false
         collectionView.reloadData()
-        if kept != nil {
-            collectionView.layoutIfNeeded()
-            let maxX = max(0, collectionView.contentSize.width - collectionView.bounds.width)
-            let x = collectionView.contentOffset.x - CGFloat(hours * 60 * Self.pointsPerMinute)
-            collectionView.setContentOffset(CGPoint(x: min(max(0, x), maxX), y: alignedY(collectionView.contentOffset.y)), animated: false)
-            collectionView.layoutIfNeeded()
-            collectionView.setNeedsFocusUpdate()
-            collectionView.updateFocusIfNeeded()
-            DispatchQueue.main.async {
-                self.keptIndexPath = nil
-                self.collectionView.remembersLastFocusedIndexPath = true
-            }
+        collectionView.layoutIfNeeded()
+        let maxX = max(0, collectionView.contentSize.width - collectionView.bounds.width)
+        let x = collectionView.contentOffset.x - CGFloat(hours * 60 * Self.pointsPerMinute)
+        collectionView.setContentOffset(CGPoint(x: min(max(0, x), maxX), y: alignedY(collectionView.contentOffset.y)), animated: false)
+        collectionView.layoutIfNeeded()
+        collectionView.setNeedsFocusUpdate()
+        collectionView.updateFocusIfNeeded()
+        DispatchQueue.main.async {
+            self.keptIndexPath = nil
+            self.collectionView.remembersLastFocusedIndexPath = true
         }
         requestVisibleEPG()
     }
 
     func indexPathForPreferredFocusedView(in collectionView: UICollectionView) -> IndexPath? { keptIndexPath }
-
-    func jumpToNow() {
-        timeline = GuideTimeline.around(Date(), pastHours: 1.5, futureHours: Self.windowHours - 1.5,
-                                        pointsPerMinute: Self.pointsPerMinute, timeZone: .current)
-        slotCache.removeAll()
-        layout.invalidateRows()
-        collectionView.reloadData()
-        scrollToNow(animated: false)
-    }
 
     // MARK: UICollectionViewDataSource
 
@@ -220,10 +225,11 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         switch rowSlots[indexPath.item] {
         case .programme(let programme):
             cell.configure(.init(title: programme.title, timeText: "\(programme.start.clockText) – \(programme.end.clockText)",
-                                 isPast: programme.hasEnded(at: now), isGap: false))
+                                 startText: programme.start.clockText, isPast: programme.hasEnded(at: now),
+                                 isLive: programme.isAiring(at: now), isGap: false))
         case .gap(let interval):
             cell.configure(.init(title: "Non communiqué", timeText: interval.start.clockText,
-                                 isPast: interval.end <= now, isGap: true))
+                                 startText: interval.start.clockText, isPast: interval.end <= now, isLive: false, isGap: true))
         }
         return cell
     }
@@ -239,6 +245,8 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
                 view.configure(channel: channel, name: app.displayName(channel), isFavorite: app.isFavorite(channel.id))
             }
             return view
+        case GuideLayout.nowLineKind:
+            return collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: NowLineView.reuseIdentifier, for: indexPath)
         default:
             let view = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: TimeHeaderView.reuseIdentifier,
                                                                        for: indexPath) as! TimeHeaderView
@@ -277,6 +285,7 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
         }
         // Glissement en cours : ce focus est celui que la grille vient de rendre à la même case.
         guard keptIndexPath == nil else { return }
+        collectionView.remembersLastFocusedIndexPath = true
         // Passer de haut en bas sur une chaîne sans programme (une seule case, toute la fenêtre) ne
         // doit pas changer la fenêtre.
         if case .gap = rowSlots[indexPath.item], context.previouslyFocusedIndexPath?.section != indexPath.section { return }
@@ -323,7 +332,8 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
     }
 }
 
-/// Écran « Guide » : titre et ligne d'information, groupes de chaînes et heures, puis la grille.
+/// Écran « Guide » : le direct de la chaîne sélectionnée en décor, la case sélectionnée en grand,
+/// groupes de chaînes et raccourcis d'heure, puis la grille.
 struct GuideScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
@@ -344,55 +354,70 @@ struct GuideScreen: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            GuideHeader(app: app, programme: focus?.programme, channel: focus?.channel)
-            HStack(spacing: 12) {
-                GuideGroupBar(app: app, selected: context) { group in
-                    router.guideContext = group
-                    focus = nil
-                    proxy.controller?.setContext(group)
-                }
-                Group {
-                    Button { proxy.controller?.shiftWindow(byHours: -6) } label: { Label("Plus tôt", systemImage: "chevron.left") }
-                    Button("Maintenant") { proxy.controller?.jumpToNow() }
-                    Button { proxy.controller?.shiftWindow(byHours: 6) } label: {
-                        HStack(spacing: 14) { Text("Plus tard"); Image(systemName: "chevron.right") }
-                    }
-                }
-                .buttonStyle(ActionButtonStyle(compact: true))
-                .fixedSize()
+        let context = self.context
+        let channels = app.channels(in: context)
+        // Avant tout déplacement : dernière chaîne regardée si elle est dans ce groupe, sinon la première.
+        let shown = focus?.channel ?? channels.first { $0.id == app.preferences.lastChannel } ?? channels.first
+        ZStack(alignment: .top) {
+            if let shown {
+                LiveBackdrop(channel: shown, programme: focus?.programme, style: .guide, plays: app.settings.guidePreview)
             }
-            .padding(.top, 10)
-            .focusSection()
-
-            if app.channels(in: context).isEmpty {
-                StatusMessage(title: context == .favorites ? "Aucun favori" : "Aucune chaîne dans ce groupe",
-                              detail: context == .favorites ? "Maintenez OK sur une chaîne pour l’ajouter." : nil)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                GuideGrid(app: app, proxy: proxy, context: context, onFocus: { focus = ($0, $1) }) { programme, channel in
-                    guard let programme, !programme.isAiring(at: Date()) else {
-                        router.watch(channel.id, context: context, app: app)
-                        return
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    DegradedNotice()
+                    if let shown {
+                        let programme = focus == nil ? app.epg.nowNext(shown.id, at: Date()).now : focus?.programme
+                        LiveHeadline(channel: shown, programme: programme, size: 74, width: 1200)
+                        if let summary = programme?.summary {
+                            Text(summary).font(Theme.Typeface.font(.medium, 26)).foregroundStyle(Theme.Palette.textSecondary)
+                                .lineSpacing(4).lineLimit(2).frame(maxWidth: 1000, alignment: .leading)
+                                .layoutPriority(-1)
+                        }
                     }
-                    selected = Selection(programme: programme, channel: channel)
                 }
-                // Frise et sept lignes entières.
-                .frame(height: 68 + 7 * 88 - 8)
-                .padding(.top, 10)
+                .frame(maxWidth: .infinity, minHeight: 246, maxHeight: 246, alignment: .topLeading)
+                .clipped()
+                .padding(.trailing, Theme.Metrics.safeHorizontal)
+                HStack(spacing: 12) {
+                    GuideGroupBar(app: app, selected: context) { group in
+                        router.guideContext = group
+                        focus = nil
+                        proxy.controller?.setContext(group)
+                    }
+                    Group {
+                        Button("Maintenant") { proxy.controller?.jump(to: Date()) }
+                        Button("Ce soir") { proxy.controller?.jump(to: evening(inDays: 0)) }
+                        Button("Demain soir") { proxy.controller?.jump(to: evening(inDays: 1)) }
+                    }
+                    .buttonStyle(ActionButtonStyle(compact: true))
+                    .fixedSize()
+                }
+                .frame(height: 60)
+                .padding(.trailing, Theme.Metrics.safeHorizontal)
                 .focusSection()
+
+                if channels.isEmpty {
+                    StatusMessage(title: context == .favorites ? "Aucun favori" : "Aucune chaîne dans ce groupe",
+                                  detail: context == .favorites ? "Maintenez OK sur une chaîne pour l’ajouter." : nil)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    GuideGrid(app: app, proxy: proxy, context: context, onFocus: { focus = ($0, $1) }) { programme, channel in
+                        guard let programme, !programme.isAiring(at: Date()) else {
+                            router.watch(channel.id, context: context, app: app)
+                            return
+                        }
+                        selected = Selection(programme: programme, channel: channel)
+                    }
+                    // Frise et cinq lignes entières ; la grille va jusqu'au bord droit de l'écran.
+                    .frame(height: 52 + 5 * 98 - 8)
+                    .padding(.top, 20)
+                    .focusSection()
+                }
             }
+            .padding(.top, 146)
+            .padding(.leading, Theme.Metrics.safeHorizontal)
         }
-        .padding(.horizontal, Theme.Metrics.safeHorizontal)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // Aperçu : démarre quand le focus reste une seconde sur une chaîne du guide.
-        .task(id: focus?.channel.id) {
-            guard app.settings.guidePreview, let id = focus?.channel.id else { return }
-            try? await Task.sleep(nanoseconds: 1_100_000_000)
-            guard !Task.isCancelled, !router.isPlayerPresented else { return }
-            app.playback.startPreview(id)
-        }
-        .onDisappear { app.playback.stopPreview() }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .fullScreenCover(item: $selected, onDismiss: {
             // Le lecteur ne s'ouvre qu'une fois la fiche refermée (voir ProgrammeDetailView).
             guard let pending else { return }
@@ -405,46 +430,17 @@ struct GuideScreen: View {
             ProgrammeDetailView(programme: selection.programme, channel: selection.channel) { pending = ($0, selection) }
         }
     }
-}
 
-/// Titre de la page, et sous lui la case sélectionnée : chaîne, jour, horaires, titre, résumé.
-/// À droite, l'aperçu muet de la chaîne (réglage « Aperçu dans le guide »). Hauteur fixe.
-private struct GuideHeader: View {
-    let app: AppModel
-    let programme: Programme?
-    let channel: Channel?
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 32) {
-            VStack(alignment: .leading, spacing: 0) {
-                TitleText(text: "Guide des programmes", size: 64, lineHeight: 72, width: 900, maxLines: 1)
-                info.font(Theme.Typeface.meta).lineLimit(1).frame(height: 36)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if app.settings.guidePreview, let channel {
-                PreviewBox(channel: channel, programme: programme, size: CGSize(width: 192, height: 108))
-            }
-        }
-        .frame(height: 108, alignment: .top)
-    }
-
-    private var info: Text {
-        guard let channel else {
-            return Text("Choisissez un programme.").foregroundStyle(Theme.Palette.textSecondary)
-        }
-        let name = [channel.number.map(String.init), app.displayName(channel)].compactMap { $0 }.joined(separator: " · ")
-        guard let programme else {
-            return Text(name + " · Programme non communiqué").foregroundStyle(Theme.Palette.textPrimary)
-        }
-        let day = DayLabel.label(for: programme.start, relativeTo: Date(), timeZone: .current)
-        return Text("\(name) · \(day) · \(programme.start.clockText) – \(programme.end.clockText) · \(programme.title)")
-            .foregroundStyle(Theme.Palette.textPrimary)
-            + Text(programme.summary.map { "   " + $0 } ?? "").foregroundStyle(Theme.Palette.textSecondary)
+    /// 20 h 30, ou maintenant si la soirée a déjà commencé.
+    private func evening(inDays days: Int) -> Date {
+        let calendar = Calendar.current
+        let day = calendar.date(byAdding: .day, value: days, to: Date()) ?? Date()
+        return max(Date(), calendar.date(bySettingHour: 20, minute: 30, second: 0, of: day) ?? day)
     }
 }
 
 /// Groupes de chaînes du guide : Favoris, Toutes, Récentes, puis les catégories visibles.
-/// Un clic change le groupe ; le groupe affiché reste en ivoire et en gras.
+/// Un clic change le groupe ; le groupe affiché garde une surface.
 private struct GuideGroupBar: View {
     let app: AppModel
     let selected: ChannelListContext
@@ -456,16 +452,17 @@ private struct GuideGroupBar: View {
                 LazyHStack(spacing: 4) {
                     ForEach(groups, id: \.context) { group in
                         Button { onSelect(group.context) } label: {
-                            ChoiceLabel(title: group.title, isCurrent: group.context == selected).fixedSize()
+                            ChoiceLabel(title: group.title, isCurrent: group.context == selected, size: 26).fixedSize()
                         }
-                        .buttonStyle(RowButtonStyle(height: 64, horizontalPadding: 20, fillsWidth: false))
+                        .buttonStyle(RowButtonStyle(height: 60, horizontalPadding: 26, fillsWidth: false, isCapsule: true,
+                                                    isCurrent: group.context == selected))
                         .id(group.context)
                     }
                 }
             }
             .scrollIndicators(.hidden)
             // Hauteur fixe : une rangée paresseuse prendrait sinon la moitié de l'écran à la grille.
-            .frame(height: 64)
+            .frame(height: 60)
             .onAppear { proxy.scrollTo(selected, anchor: .center) }
         }
     }

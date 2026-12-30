@@ -346,7 +346,7 @@ struct SettingsView: View {
             Item(id: "minuit", title: "Minuit", icon: "tv",
                  help: "Minuit, lecteur de télévision en direct pour Xtream Codes. Aucun contenu n'est fourni par l'application."),
             Item(id: "components", title: "Composants", icon: "shippingbox",
-                 help: "AetherEngine (LGPL-3.0 avec exception App Store) et FFmpeg (LGPL), liés dynamiquement. Sources : github.com/superuser404notfound/AetherEngine. Police Manrope (licence OFL)."),
+                 help: "AetherEngine (LGPL-3.0 avec exception App Store) et FFmpeg (LGPL), liés dynamiquement. Sources : github.com/superuser404notfound/AetherEngine. Police Geist (licence OFL)."),
         ]
     }
 
