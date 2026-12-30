@@ -30,7 +30,9 @@ Légende : ✅ fait · ⏳ à faire · — sans objet
 | Direct comme le lecteur web : agent VLC par défaut, redirection réparée dès le premier chargement, 0,5 s entre deux flux | ✅ | ✅ (build 106) | ✅ (réglage par défaut) | ⏳ |
 | Relais local des flux (127.0.0.1) : direct, replay, films ; redirections réparées à chaque saut, HLS réécrit, séance précédente coupée + 0,5 s ; réglage pour le désactiver | ✅ | ✅ (build 107) | ✅ (routes, réécriture HLS, en-têtes) | ❌ même échec (build 107) |
 | Relais en TCP brut (framework Network), sans URLSession : `.dad` est dans la liste HSTS préchargée, CFNetwork forçait HTTPS sur `….dad:8080` ; 407/456/458 réessayé après 4 s | ✅ | ✅ (build 108) | ✅ (requête, en-tête, chunked) | ⏳ |
-| Interface v4 « Première » : emblème « Le Seuil », Manrope, sélection vermillon ; tous les écrans refaits (voir `DESIGN.md`) | ✅ | ⏳ | ⏳ | ⏳ |
+| Interface v4 « Première » : emblème « Le Seuil », Manrope, sélection vermillon ; tous les écrans refaits (voir `DESIGN.md`) | ✅ | ✅ simulateur | ✅ simulateur (12 tests d'interface, captures relues) | ⏳ |
+| Guide : la fenêtre horaire glisse au bord sans déplacer la case choisie (avant : saut de 6 heures) | ✅ | ✅ simulateur | ✅ simulateur | ⏳ |
+| Lecteur : la sélection ne revient plus sur « Pause » quand l'état du flux change | ✅ | ✅ simulateur | ✅ simulateur | ⏳ |
 | (remplacée) Interface v3 « Affiche » : image du titre focalisé en plein écran (accueil, films, séries), chaînes sans cadre, menu à icônes, guide, fiches et lecteur accordés | ✅ | ✅ simulateur | ✅ simulateur (navigation, 11 tests ; captures relues) | ⏳ |
 | Guide : image d'un programme conservée quand le guide détaillé complète le XMLTV | ✅ | ✅ | ✅ | ⏳ |
 | Replay comme le lecteur web : sans sondage, URL `/timeshift/…/<id>.ts` lue directement par le relais, fuseau mesuré sur l'horloge du serveur, `has_archive` ignoré, « reprendre au début » jusqu'à maintenant puis retour au direct | ✅ | ✅ (build 109) | ✅ (fuseau, disponibilité) | ⏳ |
@@ -64,8 +66,8 @@ Légende : ✅ fait · ⏳ à faire · — sans objet
 | Films et séries : reprise, vus, « Continuer à regarder », « À suivre » | ✅ | ✅ | ✅ (progression) | ⏳ |
 | Lecteur VOD : AetherEngine puis AVPlayer, ±10 s, avance rapide, pistes, épisode suivant | ✅ | ✅ | ✅ simulateur (ouverture, pistes, Retour) | ⏳ |
 
-État au 2 novembre 2026 :
-- **130 tests réussis** (cœur, 26 décembre 2026) ; vérifications statiques OK.
+État au 28 décembre 2026 :
+- **132 tests du cœur et 12 tests d'interface réussis** (28 décembre 2026, Codemagic) ; vérifications statiques OK.
 - **Depuis le 14 novembre 2026, CI sur Codemagic** (compte GitHub bloqué pour facturation) :
   Mac mini M2, Xcode 27.1, Release `build-1NN` (build 101 : correctif du replay). Les tests
   d'interface ne sont pas lancés à chaque version : un push sur la branche `captures` les lance

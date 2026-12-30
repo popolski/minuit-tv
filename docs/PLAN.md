@@ -14,6 +14,7 @@
 | 10 | Build macOS automatique (méthode Lanterne) | ✅ à chaque push (Release `build-N`) |
 | 11 | Installation atvloadly, qualification sur Apple TV avec vos retours | 🔄 lecture, zapping, guide OK ; replay à diagnostiquer |
 | 12 | Films et séries (catalogues, fiches, lecteur dédié, reprise) | ✅ écrit, compilé, testé (cœur, simulateur) ; ⏳ Apple TV |
+| 13 | Direction artistique « Première » (tous les écrans) | ✅ écrit, compilé, testé (simulateur) ; ⏳ Apple TV |
 
 ## Parcours principaux
 

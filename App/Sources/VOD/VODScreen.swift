@@ -180,7 +180,15 @@ private struct VODShelves: View {
                         let cards = shelf.cards
                             ?? app.vod.cards(kind, category: shelf.category, limit: 60, hideAdult: app.preferences.hideAdultContent)
                         ShelfRow(title: shelf.title, titleSpacing: 13) {
-                            ForEach(cards) { VODPosterButton(card: $0) }
+                            ForEach(cards) { card in
+                                if shelf.id == "resume" {
+                                    VODPosterButton(card: card).contextMenu {
+                                        Button("Retirer de la liste") { app.vod.removeProgress(card.id) }
+                                    }
+                                } else {
+                                    VODPosterButton(card: card)
+                                }
+                            }
                         } accessory: {
                             if shelf.id == shelves.first?.id { categoriesButton }
                         }

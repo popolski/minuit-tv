@@ -5,7 +5,6 @@ import MinuitCore
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
-    @FocusState private var navFocus: AppRouter.Tab?
     @State private var showCrashReport = CrashReporter.lastReport != nil && !DemoMode.isEnabled
 
     var body: some View {
@@ -42,128 +41,119 @@ struct RootView: View {
         }
     }
 
+    /// Menu natif de tvOS. Films et séries partagent un onglet : Minuit est d'abord une télévision.
     private var mainScreen: some View {
-        VStack(spacing: 0) {
-            TopBar(navFocus: $navFocus)
-                .focusSection()
-                // Fiche ouverte : Retour depuis le menu la ferme, au lieu de quitter l'application.
-                .onExitCommand(perform: router.vodDetail == nil ? nil : { router.vodDetail = nil })
-                .zIndex(1)
-            DegradedNotice()
-                .padding(.horizontal, Theme.Metrics.safeHorizontal)
-            ZStack {
-                Group {
-                    switch router.selectedTab {
-                    case .home: HomeView()
-                    case .live: LiveScreen()
-                    case .guide: GuideScreen()
-                    // Identités distinctes : la section choisie n'est pas partagée entre les deux onglets.
-                    case .movies: VODScreen(kind: .movies).id(VODScreen.Kind.movies)
-                    case .series: VODScreen(kind: .series).id(VODScreen.Kind.series)
-                    case .search: SearchScreen()
-                    case .settings: SettingsView()
-                    }
-                }
-                // Fiche à la place de l'onglet, qui reste en mémoire (focus et défilement retrouvés
-                // au retour). Le menu reste affiché.
-                .opacity(router.vodDetail == nil ? 1 : 0)
-                .disabled(router.vodDetail != nil)
-                if let detail = router.vodDetail {
-                    VODDetailScreen(detail: detail)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-            .focusSection()
-            .environment(\.backToTopBar, { navFocus = router.selectedTab })
+        @Bindable var router = router
+        return TabView(selection: $router.selectedTab) {
+            Tab(value: AppRouter.Tab.home) { TabPage(tab: .home, isFullScreen: true) { HomeView() } } label: { Text("Accueil") }
+            Tab(value: AppRouter.Tab.live) { TabPage(tab: .live) { LiveScreen() } } label: { Text("Chaînes") }
+            Tab(value: AppRouter.Tab.guide) { TabPage(tab: .guide) { GuideScreen() } } label: { Text("Guide") }
+            Tab(value: AppRouter.Tab.library) { TabPage(tab: .library) { LibraryScreen() } } label: { Text("Films et séries") }
+            Tab(value: AppRouter.Tab.search) { TabPage(tab: .search) { SearchScreen() } } label: { Text("Recherche") }
+            Tab(value: AppRouter.Tab.settings) { TabPage(tab: .settings) { SettingsView() } } label: { Text("Réglages") }
         }
-        // Au lancement, le focus est sur le menu.
-        .defaultFocus($navFocus, router.selectedTab)
+        .environment(\.backToTopBar, { SystemTabBar.focus() })
+        .onChange(of: router.selectedTab) { router.vodDetail = nil }
+        // Fiche ouverte : Retour depuis le menu la ferme, au lieu de quitter l'application.
+        .onExitCommand(perform: router.vodDetail == nil ? nil : { router.vodDetail = nil })
     }
 }
 
-/// Bandeau supérieur : emblème, nom, menu et heure.
-private struct TopBar: View {
-    @Environment(AppModel.self) private var app
-    var navFocus: FocusState<AppRouter.Tab?>.Binding
+/// Contenu d'un onglet, en plein écran (1920 × 1080) sous le menu de tvOS.
+private struct TabPage<Content: View>: View {
+    @Environment(AppRouter.self) private var router
+    let tab: AppRouter.Tab
+    /// L'accueil occupe aussi la place du menu.
+    var isFullScreen = false
+    @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: 0) {
-            Emblem()
-            Text("Minuit").font(Theme.Typeface.wordmark).foregroundStyle(Theme.Palette.textPrimary)
-                .fixedSize().padding(.leading, 16)
-            Spacer(minLength: 20)
-            NavBar(navFocus: navFocus)
+        let detail = router.selectedTab == tab ? router.vodDetail : nil
+        // Taille imposée : aucun contenu (texte long, liste) ne peut agrandir la page.
+        GeometryReader { screen in
+            ZStack {
+                // La page reste en mémoire sous une fiche (focus et défilement retrouvés au retour).
+                content
+                    .opacity(detail == nil ? 1 : 0)
+                    .disabled(detail != nil)
+                if let detail { VODDetailScreen(detail: detail) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !isFullScreen {
+                    DegradedNotice().padding(.horizontal, Theme.Metrics.safeHorizontal)
+                }
+            }
+            .padding(.top, isFullScreen ? 0 : Theme.Metrics.headerHeight)
+            .frame(width: screen.size.width, height: screen.size.height)
+            .clipped()
+            .focusSection()
+        }
+        .overlay(alignment: .topTrailing) { ClockCorner() }
+        .ignoresSafeArea()
+        .background { AppBackground() }
+    }
+}
+
+/// Heure, à droite du menu ; dessous, une expiration proche de l'abonnement.
+private struct ClockCorner: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
             TimelineView(.periodic(from: .now, by: 20)) { context in
-                Text(context.date.clockText)
-                    .font(Theme.Typeface.button.monospacedDigit())
-                    .foregroundStyle(Theme.Palette.textPrimary)
-                    .fixedSize()
+                Text(context.date.clockText).font(.system(size: 31, weight: .semibold).monospacedDigit())
             }
-            .padding(.leading, 40)
+            if let expiryNotice {
+                Text(expiryNotice).font(.system(size: 24)).foregroundStyle(.white.opacity(0.7))
+            }
         }
-        .frame(height: 64)
-        .padding(.leading, 138)
+        .foregroundStyle(.white)
+        .padding(.top, 60)
         .padding(.trailing, Theme.Metrics.safeHorizontal)
-        .padding(.top, 56)
-        .frame(height: Theme.Metrics.headerHeight, alignment: .top)
-        .overlay(alignment: .bottomTrailing) {
-            if let notice = expiryNotice {
-                Text(notice).font(Theme.Typeface.small).foregroundStyle(Theme.Palette.textSecondary)
-                    .padding(.trailing, Theme.Metrics.safeHorizontal).offset(y: 8)
-            }
-        }
+        .allowsHitTesting(false)
     }
 
     /// Seule information de compte qui mérite l'écran principal ; le reste est dans Réglages › Compte.
     private var expiryNotice: String? {
         guard let expiry = app.session?.account.expiresAt else { return nil }
         let days = Calendar.current.dateComponents([.day], from: Date(), to: expiry).day ?? 0
-        return days <= 14 ? "L’abonnement expire dans \(max(0, days)) j" : nil
+        return days <= 14 ? "Expire dans \(max(0, days)) j" : nil
     }
 }
 
-/// Menu : Accueil, Chaînes, Guide, Films, Séries, Recherche, Réglages. Les noms sont toujours visibles.
-private struct NavBar: View {
-    @Environment(AppRouter.self) private var router
-    var navFocus: FocusState<AppRouter.Tab?>.Binding
+/// Barre d'onglets de tvOS : SwiftUI ne permet pas de lui rendre le focus depuis un écran.
+@MainActor
+private enum SystemTabBar {
+    static func focus() {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first,
+              let bar = find(in: window), let system = UIFocusSystem.focusSystem(for: window) else { return }
+        system.requestFocusUpdate(to: bar)
+        system.updateFocusIfNeeded()
+    }
 
-    private static let items: [(tab: AppRouter.Tab, title: String)] = [
-        (.home, "Accueil"), (.live, "Chaînes"), (.guide, "Guide"), (.movies, "Films"),
-        (.series, "Séries"), (.search, "Recherche"), (.settings, "Réglages"),
-    ]
+    private static func find(in view: UIView) -> UITabBar? {
+        if let bar = view as? UITabBar { return bar }
+        return view.subviews.lazy.compactMap { find(in: $0) }.first
+    }
+}
+
+/// « Films et séries » : les deux catalogues sous un même onglet.
+private struct LibraryScreen: View {
+    @State private var kind = VODScreen.Kind.movies
 
     var body: some View {
-        HStack(spacing: 12) {
-            ForEach(Self.items, id: \.tab) { item in
-                Button {
-                    router.vodDetail = nil
-                    router.selectedTab = item.tab
-                } label: {
-                    NavLabel(title: item.title, isCurrent: router.selectedTab == item.tab)
-                }
-                .buttonStyle(RowButtonStyle(height: 64, horizontalPadding: 20, fillsWidth: false))
-                .accessibilityIdentifier("nav-\(String(describing: item.tab))")
-                .focused(navFocus, equals: item.tab)
+        VStack(spacing: 8) {
+            Picker("Catalogue", selection: $kind) {
+                Text("Films").tag(VODScreen.Kind.movies)
+                Text("Séries").tag(VODScreen.Kind.series)
             }
+            .pickerStyle(.segmented)
+            .frame(width: 520)
+            .focusSection()
+            // Identités distinctes : la section choisie n'est pas partagée entre les deux catalogues.
+            VODScreen(kind: kind).id(kind)
         }
-    }
-}
-
-private struct NavLabel: View {
-    @Environment(\.onAccent) private var onAccent
-    let title: String
-    let isCurrent: Bool
-
-    var body: some View {
-        // La place du texte est celle du plus gras : rien ne bouge quand la sélection passe.
-        Text(title).font(Theme.Typeface.font(.extrabold, 32)).hidden()
-            .overlay {
-                Text(title)
-                    .font(Theme.Typeface.font(isCurrent ? .extrabold : (onAccent ? .bold : .semibold), 32))
-                    .primaryText()
-            }
-            .fixedSize()
     }
 }
 
