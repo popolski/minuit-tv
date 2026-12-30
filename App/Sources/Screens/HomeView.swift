@@ -253,6 +253,7 @@ private struct HomeInfo: View {
                         .minimumScaleFactor(0.6)
                         .accessibilityAddTraits(.isHeader)
                 }
+                .foregroundStyle(.white)
                 .lineLimit(1)
                 .frame(maxWidth: 1500, alignment: .leading)
             }
@@ -270,7 +271,6 @@ private struct HomeInfo: View {
             }
             .padding(.top, 24)
         }
-        .foregroundStyle(.white)
         .padding(.horizontal, HomeView.margin)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { app.epg.ensureFresh([channel.id]) }
