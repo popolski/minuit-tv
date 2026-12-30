@@ -31,7 +31,7 @@ Légende : ✅ fait · ⏳ à faire · — sans objet
 | Relais local des flux (127.0.0.1) : direct, replay, films ; redirections réparées à chaque saut, HLS réécrit, séance précédente coupée + 0,5 s ; réglage pour le désactiver | ✅ | ✅ (build 107) | ✅ (routes, réécriture HLS, en-têtes) | ❌ même échec (build 107) |
 | Relais en TCP brut (framework Network), sans URLSession : `.dad` est dans la liste HSTS préchargée, CFNetwork forçait HTTPS sur `….dad:8080` ; 407/456/458 réessayé après 4 s | ✅ | ✅ (build 108) | ✅ (requête, en-tête, chunked) | ⏳ |
 | Essai (branche `essai`, hors `main`) : accueil « direct en plein écran », menu natif de tvOS, films et séries regroupés dans un onglet | ✅ | ✅ simulateur | ✅ simulateur (12 tests d'interface, captures relues) | ⏳ |
-| Essai (branche `essai`, hors `main`) : direction « Éclipse » : icône, Geist, sélection blanche, guide et chaînes sur le direct (voir `DESIGN.md`) | ✅ | ⏳ | ⏳ | ⏳ |
+| Essai (branche `essai`, hors `main`) : direction « Éclipse » : icône, Geist, sélection blanche, guide et chaînes sur le direct (voir `DESIGN.md`) | ✅ | ✅ simulateur | ✅ simulateur (12 tests d'interface, captures relues) | ⏳ |
 | Interface v4 « Première » : emblème « Le Seuil », Manrope, sélection vermillon ; tous les écrans refaits | ✅ | ✅ simulateur | ✅ simulateur (12 tests d'interface, captures relues) | ⏳ |
 | Guide : la fenêtre horaire glisse au bord sans déplacer la case choisie (avant : saut de 6 heures) | ✅ | ✅ simulateur | ✅ simulateur | ⏳ |
 | Lecteur : la sélection ne revient plus sur « Pause » quand l'état du flux change | ✅ | ✅ simulateur | ✅ simulateur | ⏳ |
