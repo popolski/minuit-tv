@@ -129,14 +129,17 @@ struct ChannelLogoView: View {
     /// Agrandissement maximal d'un petit logo (grands visuels) : au-delà, il deviendrait flou.
     var maxUpscale: CGFloat = 3
     var alignment: Alignment = .center
+    /// Police du nom, sans logo ; par défaut celle de l'application.
+    var nameFont: Font?
 
     @State private var logo: PreparedLogo?
     @Environment(\.onAccent) private var onAccent
 
-    init(channel: Channel, size: CGSize = CGSize(width: 160, height: 64), alignment: Alignment = .center) {
+    init(channel: Channel, size: CGSize = CGSize(width: 160, height: 64), alignment: Alignment = .center, nameFont: Font? = nil) {
         self.channel = channel
         self.size = size
         self.alignment = alignment
+        self.nameFont = nameFont
         _logo = State(initialValue: channel.logoURL.flatMap { LogoCache.shared.cached($0) })
     }
 
@@ -182,7 +185,7 @@ struct ChannelLogoView: View {
 
     private var name: some View {
         Text(ChannelNameCleaner.clean(channel.name))
-            .font(Theme.Typeface.title(min(size.height * 0.5, 150)))
+            .font(nameFont ?? Theme.Typeface.title(min(size.height * 0.5, 150)))
             .foregroundStyle(onAccent ? Theme.Palette.onAccent : Theme.Palette.textPrimary)
             .multilineTextAlignment(alignment == .leading ? .leading : .center)
             .lineLimit(2)

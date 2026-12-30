@@ -107,6 +107,8 @@ struct HomeView: View {
                 .padding(.horizontal, Self.margin)
             }
             .scrollIndicators(.hidden)
+            // Hauteur fixe : sinon la rangée prend toute la place libre et remonte en haut de l'écran.
+            .frame(height: LiveChannelCard.height)
             // La carte sélectionnée se soulève : elle ne doit pas être coupée.
             .scrollClipDisabled()
         }
@@ -255,7 +257,10 @@ private struct HomeInfo: View {
                 .frame(maxWidth: 1500, alignment: .leading)
             }
             HStack(spacing: 32) {
-                Button { router.watch(channel.id, context: .all, app: app) } label: { Label("Plein écran", systemImage: "play.fill") }
+                Button { router.watch(channel.id, context: .all, app: app) } label: {
+                    // Assez large pour être sous « Accueil » : Bas depuis le menu y mène.
+                    Label("Plein écran", systemImage: "play.fill").frame(minWidth: 400)
+                }
                     .accessibilityIdentifier("home-play")
                 Button("Programmes") {
                     router.watch(channel.id, context: .all, app: app)
@@ -282,6 +287,8 @@ private struct LiveChannelCard: View {
     @FocusState private var isFocused: Bool
 
     private static let size = CGSize(width: 262, height: 148)
+    /// Carte et ses deux lignes de texte.
+    static let height: CGFloat = 236
 
     var body: some View {
         Button(action: action) {
@@ -314,7 +321,7 @@ private struct LiveChannelCard: View {
     private func tile(progress: Double?) -> some View {
         RoundedRectangle(cornerRadius: 18).fill(.white.opacity(isFocused ? 0.32 : 0.15))
             .overlay {
-                ChannelLogoView(channel: channel, size: CGSize(width: 180, height: 66))
+                ChannelLogoView(channel: channel, size: CGSize(width: 180, height: 66), nameFont: .system(size: 34, weight: .bold))
                     .offset(y: progress == nil ? 0 : -8)
             }
             .overlay(alignment: .bottom) {

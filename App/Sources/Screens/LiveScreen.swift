@@ -317,9 +317,11 @@ final class PreviewContainerView: UIView {
         adoptHostIfNeeded()
     }
 
+    /// Ne reprend jamais la vue ici : pendant un changement d'onglet, deux aperçus de la même chaîne
+    /// sont à l'écran et se l'arracheraient sans fin (application bloquée).
     override func layoutSubviews() {
         super.layoutSubviews()
-        adoptHostIfNeeded()
+        if let host = controller?.hostView, host.superview === self { fit(host) }
     }
 
     /// Ne prend la vue de rendu que pendant l'aperçu : en plein écran, le lecteur la garde.
@@ -330,6 +332,10 @@ final class PreviewContainerView: UIView {
             host.removeFromSuperview()
             addSubview(host)
         }
+        fit(host)
+    }
+
+    private func fit(_ host: UIView) {
         // Cadre un peu moins haut que 16:9 : la vidéo le remplit, rognée de quelques points en haut
         // et en bas, au lieu d'être encadrée de noir.
         let height = max(bounds.height, bounds.width * 9 / 16)
