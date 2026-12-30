@@ -116,16 +116,24 @@ struct LiveHeadline: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 16) {
                     badge(at: context.date)
-                    (Text(app.displayName(channel)).foregroundStyle(Theme.Palette.textPrimary)
-                        + Text(times(at: context.date)).foregroundStyle(Theme.Palette.textSecondary))
-                        .font(Theme.Typeface.font(.semibold, 28).monospacedDigit())
-                        .lineLimit(1)
+                    // Colonne étroite : le temps restant disparaît plutôt que d'être coupé.
+                    ViewThatFits(in: .horizontal) {
+                        line(times(at: context.date) + remaining(at: context.date))
+                        line(times(at: context.date))
+                    }
                 }
                 .frame(height: 38)
                 TitleText(text: programme?.title ?? app.displayName(channel), size: size, lineHeight: (size * 1.08).rounded(),
                           width: width, maxLines: maxLines, minSize: 48)
             }
         }
+    }
+
+    private func line(_ times: String) -> some View {
+        (Text(app.displayName(channel)).foregroundStyle(Theme.Palette.textPrimary)
+            + Text(times).foregroundStyle(Theme.Palette.textSecondary))
+            .font(Theme.Typeface.font(.semibold, 28).monospacedDigit())
+            .lineLimit(1)
     }
 
     @ViewBuilder private func badge(at now: Date) -> some View {
@@ -138,14 +146,16 @@ struct LiveHeadline: View {
             .fixedSize()
     }
 
-    /// « · 20:45 – 22:50 · encore 1 h 58 »
+    /// « · 20:45 – 22:50 »
     private func times(at now: Date) -> String {
         guard let programme else { return "  ·  Programme non communiqué" }
-        var text = "  ·  \(programme.start.clockText) – \(programme.end.clockText)"
-        if programme.isAiring(at: now) {
-            let minutes = max(1, Int(programme.end.timeIntervalSince(now) / 60))
-            text += minutes < 60 ? "  ·  encore \(minutes) min" : "  ·  encore \(minutes / 60) h \(String(format: "%02d", minutes % 60))"
-        }
-        return text
+        return "  ·  \(programme.start.clockText) – \(programme.end.clockText)"
+    }
+
+    /// « · encore 1 h 58 », pour un programme en cours.
+    private func remaining(at now: Date) -> String {
+        guard let programme, programme.isAiring(at: now) else { return "" }
+        let minutes = max(1, Int(programme.end.timeIntervalSince(now) / 60))
+        return minutes < 60 ? "  ·  encore \(minutes) min" : "  ·  encore \(minutes / 60) h \(String(format: "%02d", minutes % 60))"
     }
 }

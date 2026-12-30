@@ -304,8 +304,11 @@ struct ActionButtonStyle: ButtonStyle {
                 .padding(.horizontal, horizontalPadding)
                 .frame(minWidth: minWidth)
                 .frame(height: compact ? 60 : 80)
-                .background(Capsule().fill(isFocused ? Theme.Palette.accent : Theme.Palette.surface))
-                .shadow(color: .black.opacity(isFocused ? 0.45 : 0), radius: 18, y: 10)
+                .background {
+                    // Ombre de la capsule seule : posée sur l'ensemble, elle grise aussi le texte.
+                    Capsule().fill(isFocused ? Theme.Palette.accent : Theme.Palette.surface)
+                        .shadow(color: .black.opacity(isFocused ? 0.45 : 0), radius: 18, y: 10)
+                }
                 .scaleEffect(isFocused ? 1.05 : 1)
                 .opacity(configuration.isPressed ? 0.8 : (isEnabled || !dimsWhenDisabled ? 1 : 0.5))
                 .animation(Theme.Motion.quick, value: isFocused)
@@ -361,8 +364,11 @@ struct RowButtonStyle: ButtonStyle {
                 .padding(.horizontal, horizontalPadding)
                 .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
                 .frame(minHeight: height, maxHeight: height)
-                .background(RoundedRectangle(cornerRadius: radius)
-                    .fill(isFocused ? Theme.Palette.accent : (isCard || isCurrent ? Theme.Palette.surface : Color.clear)))
+                .background {
+                    RoundedRectangle(cornerRadius: radius)
+                        .fill(isFocused ? Theme.Palette.accent : (isCard || isCurrent ? Theme.Palette.surface : Color.clear))
+                        .shadow(color: .black.opacity(isCard && isFocused ? 0.45 : 0), radius: 18, y: 10)
+                }
                 .overlay(alignment: .bottom) {
                     if separator, !isFocused {
                         Rectangle().fill(Theme.Palette.separator).frame(height: 2)
@@ -370,7 +376,6 @@ struct RowButtonStyle: ButtonStyle {
                     }
                 }
                 .contentShape(Rectangle())
-                .shadow(color: .black.opacity(isCard && isFocused ? 0.45 : 0), radius: 18, y: 10)
                 .scaleEffect(isCard && isFocused ? 1.025 : 1)
                 .opacity(configuration.isPressed ? 0.8 : 1)
                 .animation(Theme.Motion.quick, value: isFocused)
