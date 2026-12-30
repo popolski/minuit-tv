@@ -110,6 +110,12 @@ final class MinuitUITests: XCTestCase {
         XCTAssertTrue(move(.right, until: "channel-", max: 2), "la liste des chaînes doit être atteignable")
     }
 
+    /// Retour jusqu'à la fermeture du lecteur (sans panneau ouvert, aucun élément n'y a le focus).
+    private func leavePlayer() {
+        var n = 0
+        while focusedID() == "<aucun>" && n < 4 { press(.menu); Thread.sleep(forTimeInterval: 1.5); n += 1 }
+    }
+
     // MARK: Accueil
 
     func testLaunchLandsOnMenu() {
@@ -161,8 +167,8 @@ final class MinuitUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 5)
         assertRunning("Plein écran")
         screenshot("05-accueil-lecture")
-        var n = 0
-        while !tab("Accueil").exists && n < 4 { press(.menu); Thread.sleep(forTimeInterval: 1); n += 1 }
+        leavePlayer()
+        XCTAssertEqual(focusedID(), "home-play", "Retour du lecteur rend le focus au bouton")
         Thread.sleep(forTimeInterval: 4)
         log("retour du lecteur : focus \(focusedID())")
         screenshot("06-accueil-retour-lecteur")
@@ -220,8 +226,7 @@ final class MinuitUITests: XCTestCase {
         press(.down)
         Thread.sleep(forTimeInterval: 3)
         assertRunning("zapping (▼)")
-        var n = 0
-        while !tab("Chaînes").exists && n < 4 { press(.menu); Thread.sleep(forTimeInterval: 1); n += 1 }
+        leavePlayer()
         assertRunning("fermeture du lecteur (Retour)")
         screenshot("17-retour-liste")
     }

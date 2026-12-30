@@ -4,7 +4,6 @@ import MinuitCore
 /// Réglages : la liste à gauche, l'explication du réglage sélectionné à droite.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.backToTopBar) private var backToTopBar
 
     enum Page: Hashable {
         case account, playback, categories, guide, replay, network, diagnostics, about
@@ -51,7 +50,7 @@ struct SettingsView: View {
         .padding(.horizontal, Theme.Metrics.safeHorizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .focusSection()
-        .onExitCommand { back() }
+        .onExitCommand(perform: path.isEmpty ? nil : { back() })
         .onAppear { customURL = app.settings.customXMLTVURL }
     }
 
@@ -142,7 +141,7 @@ struct SettingsView: View {
     }
 
     private func back() {
-        guard !path.isEmpty else { return backToTopBar() }
+        guard !path.isEmpty else { return }
         path.removeLast()
         focus(remembered[path.last] ?? items(of: path.last).first?.id)
     }

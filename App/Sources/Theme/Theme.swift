@@ -95,21 +95,6 @@ struct Emblem: View {
     }
 }
 
-// MARK: - Retour vers le menu
-
-private struct BackToTopBarKey: EnvironmentKey {
-    static var defaultValue: () -> Void { {} }
-}
-
-extension EnvironmentValues {
-    /// Bouton Retour : remonte le focus vers le menu (comportement tvOS standard des onglets).
-    /// Depuis le menu, Retour quitte l'application.
-    var backToTopBar: () -> Void {
-        get { self[BackToTopBarKey.self] }
-        set { self[BackToTopBarKey.self] = newValue }
-    }
-}
-
 // MARK: - Textes sur une surface sélectionnée
 
 private struct OnAccentKey: EnvironmentKey {

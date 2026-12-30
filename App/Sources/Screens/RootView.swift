@@ -52,7 +52,8 @@ struct RootView: View {
             Tab(value: AppRouter.Tab.search) { TabPage(tab: .search) { SearchScreen() } } label: { Text("Recherche") }
             Tab(value: AppRouter.Tab.settings) { TabPage(tab: .settings) { SettingsView() } } label: { Text("Réglages") }
         }
-        .environment(\.backToTopBar, { SystemTabBar.focus() })
+        // Onglet courant en blanc, comme les autres (la couleur d'accent de l'application est vermillon).
+        .tint(.white)
         .onChange(of: router.selectedTab) { router.vodDetail = nil }
         // Fiche ouverte : Retour depuis le menu la ferme, au lieu de quitter l'application.
         .onExitCommand(perform: router.vodDetail == nil ? nil : { router.vodDetail = nil })
@@ -119,22 +120,6 @@ private struct ClockCorner: View {
         guard let expiry = app.session?.account.expiresAt else { return nil }
         let days = Calendar.current.dateComponents([.day], from: Date(), to: expiry).day ?? 0
         return days <= 14 ? "Expire dans \(max(0, days)) j" : nil
-    }
-}
-
-/// Barre d'onglets de tvOS : SwiftUI ne permet pas de lui rendre le focus depuis un écran.
-@MainActor
-private enum SystemTabBar {
-    static func focus() {
-        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first,
-              let bar = find(in: window), let system = UIFocusSystem.focusSystem(for: window) else { return }
-        system.requestFocusUpdate(to: bar)
-        system.updateFocusIfNeeded()
-    }
-
-    private static func find(in view: UIView) -> UITabBar? {
-        if let bar = view as? UITabBar { return bar }
-        return view.subviews.lazy.compactMap { find(in: $0) }.first
     }
 }
 

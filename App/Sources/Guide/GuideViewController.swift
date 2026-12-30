@@ -7,8 +7,6 @@ import MinuitCore
 final class GuideViewController: UIViewController, UICollectionViewDataSource, UICollectionViewDelegate, GuideLayoutDataSource {
     private let app: AppModel
     private let onSelect: (Programme?, Channel) -> Void
-    /// Retour : remonte vers la barre du haut au lieu de quitter l'application.
-    var onBack: (() -> Void)?
     /// Case focalisée (programme, ou trou du guide), pour la fiche en tête d'écran.
     var onFocus: ((Programme?, Channel) -> Void)?
     private let layout = GuideLayout()
@@ -293,19 +291,6 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
 
     private func maxArchiveDays() -> Int { max(1, channels.compactMap { $0.archive?.days }.max() ?? 1) }
 
-    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        if presses.contains(where: { $0.type == .menu }), onBack != nil { return }
-        super.pressesBegan(presses, with: event)
-    }
-
-    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        if presses.contains(where: { $0.type == .menu }), let onBack {
-            onBack()
-            return
-        }
-        super.pressesEnded(presses, with: event)
-    }
-
     /// tvOS passe aussi par ici quand c'est le focus qui fait défiler la grille.
     func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint,
                                    targetContentOffset: UnsafeMutablePointer<CGPoint>) {
@@ -342,7 +327,6 @@ final class GuideViewController: UIViewController, UICollectionViewDataSource, U
 struct GuideScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
-    @Environment(\.backToTopBar) private var backToTopBar
     @State private var selected: Selection?
     @State private var proxy = GuideProxy()
     @State private var focus: (programme: Programme?, channel: Channel)?
@@ -386,7 +370,7 @@ struct GuideScreen: View {
                               detail: context == .favorites ? "Maintenez OK sur une chaîne pour l’ajouter." : nil)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                GuideGrid(app: app, proxy: proxy, context: context, onBack: backToTopBar, onFocus: { focus = ($0, $1) }) { programme, channel in
+                GuideGrid(app: app, proxy: proxy, context: context, onFocus: { focus = ($0, $1) }) { programme, channel in
                     guard let programme, !programme.isAiring(at: Date()) else {
                         router.watch(channel.id, context: context, app: app)
                         return
@@ -401,7 +385,6 @@ struct GuideScreen: View {
         }
         .padding(.horizontal, Theme.Metrics.safeHorizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onExitCommand { backToTopBar() }
         // Aperçu : démarre quand le focus reste une seconde sur une chaîne du guide.
         .task(id: focus?.channel.id) {
             guard app.settings.guidePreview, let id = focus?.channel.id else { return }
@@ -508,14 +491,12 @@ private struct GuideGrid: UIViewControllerRepresentable {
     let app: AppModel
     let proxy: GuideProxy
     let context: ChannelListContext
-    let onBack: () -> Void
     let onFocus: (Programme?, Channel) -> Void
     let onSelect: (Programme?, Channel) -> Void
 
     func makeUIViewController(context: Context) -> GuideViewController {
         let controller = GuideViewController(app: app, onSelect: onSelect)
         controller.setContext(self.context)
-        controller.onBack = onBack
         controller.onFocus = onFocus
         proxy.controller = controller
         return controller

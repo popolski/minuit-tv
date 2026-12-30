@@ -62,7 +62,6 @@ struct LiveScreen: View {
 private struct CategoryColumn: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
-    @Environment(\.backToTopBar) private var backToTopBar
     var focused: FocusState<ChannelListContext?>.Binding
 
     var body: some View {
@@ -90,7 +89,6 @@ private struct CategoryColumn: View {
         }
         .padding(.top, 28)
         .defaultFocus(focused, router.liveContext)
-        .onExitCommand { backToTopBar() }
         .onChange(of: focused.wrappedValue) { _, value in
             // La liste suit le focus, comme dans les réglages tvOS.
             guard let value, value != router.liveContext else { return }
@@ -397,7 +395,6 @@ struct ChannelRowContent: View {
 struct SearchScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
-    @Environment(\.backToTopBar) private var backToTopBar
     @State private var query = ""
     @State private var opened: String?
 
@@ -445,7 +442,6 @@ struct SearchScreen: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            .onExitCommand { backToTopBar() }
             .searchable(text: $query, prompt: "Rechercher")
             .background { AppBackground() }
         }

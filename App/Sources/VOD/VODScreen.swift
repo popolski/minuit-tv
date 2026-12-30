@@ -30,7 +30,6 @@ struct VODScreen: View {
     enum Kind { case movies, series }
 
     @Environment(AppModel.self) private var app
-    @Environment(\.backToTopBar) private var backToTopBar
     let kind: Kind
     @State private var browser = VODBrowser()
 
@@ -67,7 +66,6 @@ struct VODScreen: View {
                     .buttonStyle(ActionButtonStyle())
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onExitCommand { backToTopBar() }
         case .ready:
             switch browser.section {
             case .home:
@@ -158,7 +156,6 @@ private struct VODPosterButton: View {
 
 private struct VODShelves: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.backToTopBar) private var backToTopBar
     let kind: VODScreen.Kind
     let categories: [ChannelCategory]
     let browser: VODBrowser
@@ -203,12 +200,12 @@ private struct VODShelves: View {
             // Sans coupe explicite, la rangée suivante apparaît dans la marge du bas.
             .clipped()
             .padding(.bottom, Theme.Metrics.safeVertical)
-            // Retour : d'abord le bouton « Catégories », en haut, puis le menu.
-            .onExitCommand {
-                guard !categoriesFocused, let first = shelves.first else { return backToTopBar() }
+            // Retour : d'abord le bouton « Catégories », en haut, puis le menu (tvOS).
+            .onExitCommand(perform: categoriesFocused || shelves.isEmpty ? nil : {
+                guard let first = shelves.first else { return }
                 proxy.scrollTo(first.id, anchor: .top)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { categoriesFocused = true }
-            }
+            })
         }
         .onAppear {
             guard browser.awaitsFocus else { return }
